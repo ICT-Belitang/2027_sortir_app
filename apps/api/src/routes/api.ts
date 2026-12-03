@@ -6,7 +6,13 @@ import type { SessionUser } from '../auth/session.js';
 import { upsertAppUser } from '../auth/user-sync.js';
 import type { Db } from '../db/client.js';
 import { appUsers, sites } from '../db/schema.js';
+import { createSiteErp } from '../erp/site-erp.js';
+import type { ApiDocs } from '../http/openapi.js';
+import { contextResolver } from './context.js';
 import { erpAccountRoutes, type ErpRuntime } from './erp-accounts.js';
+import { masterRoutes } from './master.js';
+import { terminalRoutes } from './terminals.js';
+import { turusRoutes } from './turus.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -36,20 +42,27 @@ export const apiRoutes: FastifyPluginAsync<{
   db: Db;
   auth: AuthProvider | null;
   erp: ErpRuntime;
-}> = async (app, { db, auth, erp }) => {
+  docs: ApiDocs;
+}> = async (app, { db, auth, erp, docs }) => {
   app.decorateRequest('user', null);
   if (auth) await auth.register(app);
 
   app.addHook('preHandler', async (req, reply) => {
     // Fail closed: without Clerk keys nobody gets in.
-    if (!auth) return reply.code(503).send({ error: 'Authentication is not configured' });
+    if (!auth) {
+      return reply
+        .code(503)
+        .send({ error: 'Authentication is not configured', code: 'auth_not_configured' });
+    }
 
     const user = auth.authenticate(req);
-    if (!user) return reply.code(401).send({ error: 'Unauthorized' });
+    if (!user) return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
     req.user = user;
 
     const minRole = req.routeOptions.config.minRole ?? 'operator';
-    if (!hasRole(user, minRole)) return reply.code(403).send({ error: 'Forbidden' });
+    if (!hasRole(user, minRole)) {
+      return reply.code(403).send({ error: 'Forbidden', code: 'forbidden' });
+    }
   });
 
   const findUser = async (clerkUserId: string) =>
@@ -91,6 +104,47 @@ export const apiRoutes: FastifyPluginAsync<{
     return { users };
   });
 
-  // Child plugin: inherits the auth hook above.
+  docs.add({
+    method: 'get',
+    path: '/api/me',
+    summary: 'Pengguna yang sedang masuk',
+    tag: 'Akun',
+    minRole: 'operator',
+  });
+  docs.add({
+    method: 'get',
+    path: '/api/admin/users',
+    summary: 'Semua pengguna (dari Clerk)',
+    tag: 'Admin',
+    minRole: 'admin',
+  });
+  docs.add({
+    method: 'get',
+    path: '/api/v1/admin/erp-accounts',
+    summary: 'Akun ERP per site, tanpa password',
+    tag: 'Admin',
+    minRole: 'admin',
+  });
+  docs.add({
+    method: 'put',
+    path: '/api/v1/admin/erp-accounts/:siteId',
+    summary: 'Simpan akun ERP site (password kosong = tetap)',
+    tag: 'Admin',
+    minRole: 'admin',
+  });
+  docs.add({
+    method: 'post',
+    path: '/api/v1/admin/erp-accounts/:siteId/test',
+    summary: 'Tes login akun ERP site',
+    tag: 'Admin',
+    minRole: 'admin',
+  });
+
+  // Child plugins: they inherit the auth hook above.
+  const caller = contextResolver(db, auth);
+  const siteErp = createSiteErp(db, erp);
   await app.register(erpAccountRoutes, { db, erp });
+  await app.register(masterRoutes, { db, siteErp, caller, docs });
+  await app.register(terminalRoutes, { db, caller, docs });
+  await app.register(turusRoutes, { db, siteErp, caller, docs });
 };

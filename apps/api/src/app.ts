@@ -6,6 +6,8 @@ import type { Env } from './env.js';
 import { createErpClient, type ErpClient } from './erp/client.js';
 import { parseMasterKey } from './erp/credentials.js';
 import { erpServices } from './erp/services.js';
+import { codeForStatus, HttpError, sendError } from './http/errors.js';
+import { createApiDocs } from './http/openapi.js';
 import { apiRoutes } from './routes/api.js';
 import { clerkWebhookRoutes } from './routes/clerk-webhook.js';
 import { healthRoutes } from './routes/health.js';
@@ -45,14 +47,19 @@ export async function buildApp({ env, pool, db, ...deps }: AppDeps) {
     trustProxy: true,
   });
 
-  // Never leak internal error details to clients (legacy issue, ICT-6).
-  app.setErrorHandler<FastifyError>((err, req, reply) => {
+  // One error shape everywhere; never leak internal details to clients (ICT-6, ICT-11).
+  app.setErrorHandler<FastifyError | HttpError>((err, req, reply) => {
+    if (err instanceof HttpError) return sendError(reply, err);
     const status = err.statusCode ?? 500;
     if (status >= 500) req.log.error({ err }, 'request failed');
-    reply.status(status).send({
+    return reply.status(status).send({
       error: status >= 500 ? 'Internal Server Error' : err.message,
+      code: codeForStatus(status),
     });
   });
+  app.setNotFoundHandler((_req, reply) =>
+    reply.code(404).send({ error: 'Not Found', code: 'not_found' }),
+  );
 
   if (!auth) app.log.warn('Clerk keys are not set: every /api route will answer 503');
   if (!erp.masterKey) app.log.warn('ERP_CRED_MASTER_KEY is not set: no ERP call can be made');
@@ -62,6 +69,9 @@ export async function buildApp({ env, pool, db, ...deps }: AppDeps) {
     db,
     signingSecret: env.CLERK_WEBHOOK_SIGNING_SECRET,
   });
-  await app.register(apiRoutes, { db, auth, erp });
+  const docs = createApiDocs();
+  await app.register(apiRoutes, { db, auth, erp, docs });
+  // Public: describes the API, holds no data. Built once all routes have added themselves.
+  app.get('/api/v1/openapi.json', async () => docs.document());
   return app;
 }

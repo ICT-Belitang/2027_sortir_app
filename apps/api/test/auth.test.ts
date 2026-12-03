@@ -88,7 +88,7 @@ describe('/api guard', () => {
       headers: bearer('operator'),
     });
     expect(res.statusCode).toBe(403);
-    expect(res.json()).toEqual({ error: 'Forbidden' });
+    expect(res.json()).toEqual({ error: 'Forbidden', code: 'forbidden' });
   });
 
   it('answers 503 on the webhook when no signing secret is set', async () => {

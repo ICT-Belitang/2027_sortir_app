@@ -4,7 +4,7 @@
  * Request bodies are never logged or echoed back: they can contain an ERP password.
  */
 import { eq } from 'drizzle-orm';
-import type { FastifyPluginAsync, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { appUsers, sites } from '../db/schema.js';
@@ -18,6 +18,7 @@ import {
   type ErpEnvironment,
 } from '../erp/accounts.js';
 import { ErpError } from '../erp/errors.js';
+import { HttpError, parse } from '../http/errors.js';
 import type { ErpServices } from '../erp/services.js';
 
 export interface ErpRuntime {
@@ -45,13 +46,10 @@ const AccountBody = z.strictObject({
   isActive: z.boolean().default(true),
 });
 
-/** 400 naming the bad fields only, never their values. */
-function badRequest(reply: FastifyReply, error: z.ZodError) {
-  const fields = [...new Set(error.issues.map((i) => i.path.join('.') || '(body)'))];
-  return reply.code(400).send({ error: 'Invalid request', fields });
-}
-
 const admin = { config: { minRole: 'admin' as const } };
+
+const noKey = () =>
+  new HttpError(503, 'erp_key_missing', 'ERP_CRED_MASTER_KEY belum diatur di server');
 
 export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> = async (
   app,
@@ -59,8 +57,10 @@ export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> =
 ) => {
   const base = '/api/v1/admin/erp-accounts';
 
-  const siteExists = async (siteId: string) =>
-    (await db.select({ id: sites.id }).from(sites).where(eq(sites.id, siteId))).length > 0;
+  const requireSite = async (siteId: string) => {
+    const [row] = await db.select({ id: sites.id }).from(sites).where(eq(sites.id, siteId));
+    if (!row) throw new HttpError(404, 'site_not_found', 'Site tidak ditemukan');
+  };
 
   const actorOf = async (req: FastifyRequest) => {
     const clerkUserId = req.user!.clerkUserId;
@@ -83,45 +83,35 @@ export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> =
   }));
 
   app.put(`${base}/:siteId`, admin, async (req, reply) => {
-    const params = Params.safeParse(req.params);
-    if (!params.success) return badRequest(reply, params.error);
-    const body = AccountBody.safeParse(req.body);
-    if (!body.success) return badRequest(reply, body.error);
-    if (!erp.masterKey) {
-      return reply.code(503).send({ error: 'ERP_CRED_MASTER_KEY belum diatur di server' });
-    }
-    if (!(await siteExists(params.data.siteId))) {
-      return reply.code(404).send({ error: 'Site tidak ditemukan' });
-    }
+    const { siteId } = parse(Params, req.params);
+    const body = parse(AccountBody, req.body);
+    if (!erp.masterKey) throw noKey();
+    await requireSite(siteId);
 
     try {
       const result = await saveAccount(
         db,
         erp.masterKey,
         erp.environment,
-        params.data.siteId,
-        body.data,
+        siteId,
+        body,
         await actorOf(req),
       );
       return reply.code(result.created ? 201 : 200).send(result);
     } catch (err) {
       if (err instanceof PasswordRequiredError) {
-        return reply.code(400).send({ error: err.message, fields: ['password'] });
+        throw new HttpError(400, 'password_required', err.message, ['password']);
       }
       throw err;
     }
   });
 
   /** Logs in with the stored account and runs a harmless read (getWarehouses). */
-  app.post(`${base}/:siteId/test`, admin, async (req, reply) => {
-    const params = Params.safeParse(req.params);
-    if (!params.success) return badRequest(reply, params.error);
-    if (!erp.masterKey) {
-      return reply.code(503).send({ error: 'ERP_CRED_MASTER_KEY belum diatur di server' });
-    }
-    if (!erp.services) return reply.code(503).send({ error: 'ERP_BASE_URL belum diatur' });
-    const { siteId } = params.data;
-    if (!(await siteExists(siteId))) return reply.code(404).send({ error: 'Site tidak ditemukan' });
+  app.post(`${base}/:siteId/test`, admin, async (req) => {
+    const { siteId } = parse(Params, req.params);
+    if (!erp.masterKey) throw noKey();
+    if (!erp.services) throw new HttpError(503, 'erp_not_configured', 'ERP_BASE_URL belum diatur');
+    await requireSite(siteId);
 
     let ok: boolean;
     let message: string;
@@ -132,7 +122,7 @@ export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> =
       message = `ok: login berhasil, ${warehouses.length} gudang aktif`;
     } catch (err) {
       if (err instanceof ErpAccountMissingError) {
-        return reply.code(409).send({ error: err.message });
+        throw new HttpError(409, 'erp_account_missing', err.message);
       }
       ok = false;
       // ErpError messages come from the ERP ("Error login - User invalid", timeouts);
