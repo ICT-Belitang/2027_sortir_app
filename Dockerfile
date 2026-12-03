@@ -2,10 +2,14 @@
 # One Dockerfile for the workspace; pick the image with --target api | web.
 
 ARG NODE_VERSION=26
+# Keep in step with "packageManager" in package.json.
+ARG PNPM_VERSION=12.25.1
 
 FROM node:${NODE_VERSION}-alpine AS base
+ARG PNPM_VERSION
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
-RUN corepack enable
+# Node 25+ no longer ships Corepack, so install pnpm with npm.
+RUN npm install -g pnpm@${PNPM_VERSION}
 WORKDIR /app
 
 # ---- install + build everything once ----
