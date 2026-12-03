@@ -6,7 +6,6 @@
 import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
 import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
-import { hasRole } from '../auth/roles.js';
 import type { Db } from '../db/client.js';
 import { appUsers, auditLog, sites, terminals } from '../db/schema.js';
 import { HttpError, parse } from '../http/errors.js';
@@ -172,38 +171,41 @@ export const terminalRoutes: FastifyPluginAsync<{
   docs.add({
     method: 'post',
     path: '/api/v1/terminals/:terminalId/release',
-    summary: 'Lepas terminal (pemakainya sendiri, atau admin untuk terminal siapa pun)',
+    summary: 'Lepas terminal (hanya admin, keputusan 2026-12-03)',
     tag,
-    minRole: 'operator',
+    minRole: 'admin',
     params: TerminalParams,
     responses: { 404: 'Terminal tidak ditemukan' },
   });
-  app.post('/api/v1/terminals/:terminalId/release', async (req) => {
-    const { terminalId } = parse(TerminalParams, req.params);
-    const c = await caller(req);
-    const [t] = await db
-      .select({
-        id: terminals.id,
-        siteId: terminals.siteId,
-        assignedUserId: terminals.assignedUserId,
-      })
-      .from(terminals)
-      .where(eq(terminals.id, terminalId));
-    if (!t) throw new HttpError(404, 'terminal_not_found', 'Terminal tidak ditemukan');
-    if (t.assignedUserId === null) return { released: false };
-    if (t.assignedUserId !== c.userId && !hasRole(c, 'admin')) {
-      throw new HttpError(403, 'forbidden', 'Hanya admin yang bisa melepas terminal orang lain');
-    }
-    const [released] = await db
-      .update(terminals)
-      .set({ assignedUserId: null, assignedAt: null })
-      .where(and(eq(terminals.id, terminalId), eq(terminals.assignedUserId, t.assignedUserId)))
-      .returning({ id: terminals.id });
-    if (released) {
-      await audit(c, 'terminal.release', terminalId, t.siteId, {
-        assignedUserId: { from: t.assignedUserId, to: null },
-      });
-    }
-    return { released: !!released };
-  });
+  // Admin only (decided 2026-12-03). An operator moving to another terminal still
+  // leaves their old one through /assign.
+  app.post(
+    '/api/v1/terminals/:terminalId/release',
+    { config: { minRole: 'admin' } },
+    async (req) => {
+      const { terminalId } = parse(TerminalParams, req.params);
+      const c = await caller(req);
+      const [t] = await db
+        .select({
+          id: terminals.id,
+          siteId: terminals.siteId,
+          assignedUserId: terminals.assignedUserId,
+        })
+        .from(terminals)
+        .where(eq(terminals.id, terminalId));
+      if (!t) throw new HttpError(404, 'terminal_not_found', 'Terminal tidak ditemukan');
+      if (t.assignedUserId === null) return { released: false };
+      const [released] = await db
+        .update(terminals)
+        .set({ assignedUserId: null, assignedAt: null })
+        .where(and(eq(terminals.id, terminalId), eq(terminals.assignedUserId, t.assignedUserId)))
+        .returning({ id: terminals.id });
+      if (released) {
+        await audit(c, 'terminal.release', terminalId, t.siteId, {
+          assignedUserId: { from: t.assignedUserId, to: null },
+        });
+      }
+      return { released: !!released };
+    },
+  );
 };

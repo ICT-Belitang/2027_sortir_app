@@ -1,19 +1,28 @@
 /**
- * Seed for the BPR 1 pilot (ERP org 1000003). Idempotent: re-running updates names
- * and leaves existing rows and terminal assignments alone.
+ * Seed for the sites BPR 1, 2, 3 and 15. Idempotent: re-running updates names and
+ * leaves existing rows and terminal assignments alone.
  * Terminal codes are placeholders: adjust them to the real weighbridge PCs before go-live.
  */
 import { sql } from 'drizzle-orm';
 import type { Db } from './client.js';
 import { sites, terminals } from './schema.js';
 
-export const seedSites = [{ code: 'BPR1', name: 'BPR 1', erpOrgId: 1000003, isActive: true }];
-
-export const seedTerminals = [
-  { siteCode: 'BPR1', code: 'T01', name: 'BPR 1 - Terminal 1' },
-  { siteCode: 'BPR1', code: 'T02', name: 'BPR 1 - Terminal 2' },
-  { siteCode: 'BPR1', code: 'T03', name: 'BPR 1 - Terminal 3' },
+/** ERP org ids as in the legacy server.js site switch. */
+export const seedSites = [
+  { code: 'BPR1', name: 'BPR 1', erpOrgId: 1000003, isActive: true },
+  { code: 'BPR2', name: 'BPR 2', erpOrgId: 1000004, isActive: true },
+  { code: 'BPR3', name: 'BPR 3', erpOrgId: 1000005, isActive: true },
+  { code: 'BPR15', name: 'BPR 15', erpOrgId: 1000020, isActive: true },
 ];
+
+/** Three placeholder terminals per site (T01-T03). */
+export const seedTerminals = seedSites.flatMap((s) =>
+  [1, 2, 3].map((n) => ({
+    siteCode: s.code,
+    code: `T0${n}`,
+    name: `${s.name} - Terminal ${n}`,
+  })),
+);
 
 export async function seed(db: Db) {
   await db.transaction(async (tx) => {

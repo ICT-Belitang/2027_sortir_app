@@ -292,7 +292,7 @@ describe.skipIf(!url)('turus API', () => {
     });
   });
 
-  it('terminals: one user per terminal; only the holder or an admin releases it', async () => {
+  it('terminals: one user per terminal; only an admin releases one', async () => {
     expect((await req('POST', '/turus', clerk.op, turusBody(1))).json().code).toBe('no_terminal');
 
     const assign = await req('POST', `/terminals/${ids.t1}/assign`, clerk.op);
@@ -300,7 +300,9 @@ describe.skipIf(!url)('turus API', () => {
     const taken = await req('POST', `/terminals/${ids.t1}/assign`, clerk.op2);
     expect(taken.statusCode).toBe(409);
     expect(taken.json().code).toBe('terminal_taken');
+    // Release is admin only: not another operator, and not the holder either.
     expect((await req('POST', `/terminals/${ids.t1}/release`, clerk.op2)).statusCode).toBe(403);
+    expect((await req('POST', `/terminals/${ids.t1}/release`, clerk.op)).statusCode).toBe(403);
 
     const list = await req('GET', '/terminals', clerk.op2);
     expect(list.json().terminals).toEqual([
