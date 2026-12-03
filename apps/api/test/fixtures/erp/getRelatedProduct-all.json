@@ -1,0 +1,73 @@
+{
+  "WindowTabData": {
+    "@NumRows": 342,
+    "@TotalRows": 342,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": [
+        {
+          "field": [
+            {
+              "@column": "RelatedProduct_ID",
+              "val": 1008271
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 PRODUKSI REPROSES 001"
+            },
+            {
+              "@column": "Value",
+              "val": "BRP-RPS-64-001"
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1003807
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "RelatedProduct_ID",
+              "val": 1006987
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 PATI KW 2 SUPPLIER BAGUS"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-PTI-64-K2-BGS"
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1000146
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "RelatedProduct_ID",
+              "val": 1006988
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 PATI KW 2 SUPPLIER HANCUR"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-PTI-64-K2-HCR"
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1000146
+            }
+          ]
+        }
+      ]
+    },
+    "RowCount": 3,
+    "Success": true
+  }
+}

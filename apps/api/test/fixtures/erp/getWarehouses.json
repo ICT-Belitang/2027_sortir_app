@@ -1,0 +1,31 @@
+{
+  "WindowTabData": {
+    "@NumRows": 1,
+    "@TotalRows": 1,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": {
+        "field": [
+          {
+            "@column": "M_Warehouse_ID",
+            "val": 1000001
+          },
+          {
+            "@column": "Name",
+            "val": "GUDANG BPR 1"
+          },
+          {
+            "@column": "AD_Org_ID",
+            "val": 1000003
+          },
+          {
+            "@column": "Value",
+            "val": "BPR1-G"
+          }
+        ]
+      }
+    },
+    "RowCount": 1,
+    "Success": true
+  }
+}

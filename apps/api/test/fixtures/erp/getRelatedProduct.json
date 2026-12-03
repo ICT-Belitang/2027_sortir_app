@@ -1,0 +1,53 @@
+{
+  "WindowTabData": {
+    "@NumRows": 2,
+    "@TotalRows": 2,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": [
+        {
+          "field": [
+            {
+              "@column": "RelatedProduct_ID",
+              "val": 1007439
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 BG KW1 BAGUS"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-BG-64-K1-BGS"
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1003795
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "RelatedProduct_ID",
+              "val": 1007440
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 BG KW1 HANCUR"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-BG-64-K1-HCR"
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1003795
+            }
+          ]
+        }
+      ]
+    },
+    "RowCount": 2,
+    "Success": true
+  }
+}

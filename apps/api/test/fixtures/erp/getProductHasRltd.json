@@ -1,0 +1,61 @@
+{
+  "WindowTabData": {
+    "@NumRows": 96,
+    "@TotalRows": 96,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": [
+        {
+          "field": [
+            {
+              "@column": "M_Product_ID",
+              "val": 1003795
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 BG KW1"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-BG-64-K1"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "M_Product_ID",
+              "val": 1000016
+            },
+            {
+              "@column": "Name",
+              "val": "GABAH 42 BELITANG SUPPLIER"
+            },
+            {
+              "@column": "Value",
+              "val": "GB-BLT-42-000"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "M_Product_ID",
+              "val": 1007330
+            },
+            {
+              "@column": "Name",
+              "val": "BERAS 64 JAWA KW 2 SUPPLIER"
+            },
+            {
+              "@column": "Value",
+              "val": "BRS-JW-64-K2"
+            }
+          ]
+        }
+      ]
+    },
+    "RowCount": 3,
+    "Success": true
+  }
+}

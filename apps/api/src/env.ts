@@ -21,6 +21,14 @@ const EnvSchema = z.object({
   CLERK_PUBLISHABLE_KEY: optionalSecret(/^pk_(test|live)_/),
   CLERK_SECRET_KEY: optionalSecret(/^sk_(test|live)_/),
   CLERK_WEBHOOK_SIGNING_SECRET: optionalSecret(/^whsec_/),
+
+  // iDempiere (ICT-10). HTTPS only; per-site logins come from erp_accounts (ICT-24).
+  ERP_ENVIRONMENT: z.enum(['staging', 'production']).default('staging'),
+  ERP_BASE_URL: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.url({ protocol: /^https$/ }).optional(),
+  ),
+  ERP_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
 });
 
 /** Empty string counts as unset, so `KEY=` in .env behaves like a missing key. */

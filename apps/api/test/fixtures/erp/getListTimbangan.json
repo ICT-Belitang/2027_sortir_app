@@ -1,0 +1,133 @@
+{
+  "WindowTabData": {
+    "@NumRows": 3,
+    "@TotalRows": 3,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": [
+        {
+          "field": [
+            {
+              "@column": "AD_Org_ID",
+              "val": 1000005
+            },
+            {
+              "@column": "BPR_Timbangan_ID",
+              "val": 1074930
+            },
+            {
+              "@column": "TimbangKosong",
+              "val": 11880
+            },
+            {
+              "@column": "TimbangIsi",
+              "val": 37000
+            },
+            {
+              "@column": "Value",
+              "val": "20261116007-BPR3"
+            },
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1065705
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1008799
+            },
+            {
+              "@column": "BPR_NoKendaraan",
+              "val": "BN 1000 XX"
+            },
+            {
+              "@column": "TypeTimbang",
+              "val": "BELI"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "AD_Org_ID",
+              "val": 1000005
+            },
+            {
+              "@column": "BPR_Timbangan_ID",
+              "val": 1074931
+            },
+            {
+              "@column": "TimbangKosong",
+              "val": 12760
+            },
+            {
+              "@column": "TimbangIsi",
+              "val": 37780
+            },
+            {
+              "@column": "Value",
+              "val": "20261116005-BPR3"
+            },
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1065705
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1008799
+            },
+            {
+              "@column": "BPR_NoKendaraan",
+              "val": "BN 1001 XX"
+            },
+            {
+              "@column": "TypeTimbang",
+              "val": "BELI"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "AD_Org_ID",
+              "val": 1000005
+            },
+            {
+              "@column": "BPR_Timbangan_ID",
+              "val": 1074932
+            },
+            {
+              "@column": "TimbangKosong",
+              "val": 11930
+            },
+            {
+              "@column": "TimbangIsi",
+              "val": 37050
+            },
+            {
+              "@column": "Value",
+              "val": "20261116008-BPR3"
+            },
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1065705
+            },
+            {
+              "@column": "M_Product_ID",
+              "val": 1008799
+            },
+            {
+              "@column": "BPR_NoKendaraan",
+              "val": "BN 1002 XX"
+            },
+            {
+              "@column": "TypeTimbang",
+              "val": "BELI"
+            }
+          ]
+        }
+      ]
+    },
+    "RowCount": 3,
+    "Success": true
+  }
+}

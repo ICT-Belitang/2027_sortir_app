@@ -1,0 +1,61 @@
+{
+  "WindowTabData": {
+    "@NumRows": 2311,
+    "@TotalRows": 2311,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": [
+        {
+          "field": [
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1010780
+            },
+            {
+              "@column": "Value",
+              "val": 101827
+            },
+            {
+              "@column": "Name",
+              "val": "Supplier Test B"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1010988
+            },
+            {
+              "@column": "Value",
+              "val": 102105
+            },
+            {
+              "@column": "Name",
+              "val": "Supplier Test C"
+            }
+          ]
+        },
+        {
+          "field": [
+            {
+              "@column": "C_BPartner_ID",
+              "val": 1000408
+            },
+            {
+              "@column": "Value",
+              "val": 100515
+            },
+            {
+              "@column": "Name",
+              "val": "Supplier Test D"
+            }
+          ]
+        }
+      ]
+    },
+    "RowCount": 3,
+    "Success": true
+  }
+}

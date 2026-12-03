@@ -1,0 +1,39 @@
+{
+  "WindowTabData": {
+    "@NumRows": 1,
+    "@TotalRows": 1,
+    "@StartRow": 0,
+    "DataSet": {
+      "DataRow": {
+        "field": [
+          {
+            "@column": "Value",
+            "val": "20261116007-BPR3"
+          },
+          {
+            "@column": "TimbangIsi",
+            "val": 37000
+          },
+          {
+            "@column": "TimbangKosong",
+            "val": 11880
+          },
+          {
+            "@column": "C_BPartner_ID",
+            "val": 1065705
+          },
+          {
+            "@column": "M_Product_ID",
+            "val": 1008799
+          },
+          {
+            "@column": "BPR_NoKendaraan",
+            "val": "BN 1003 XX"
+          }
+        ]
+      }
+    },
+    "RowCount": 1,
+    "Success": true
+  }
+}
