@@ -92,8 +92,13 @@ describe.skipIf(!configured)('iDempiere staging (integration)', () => {
   // Staging may have no open nota for the site; this org must have at least one.
   const notaOrg = Number(env.ERP_TEST_NOTA_ORG_ID ?? siteOrg);
   let suffix = '';
+  // A skipped describe body still runs during collection (CI has no ERP_BASE_URL), so
+  // fall back to a placeholder; no call is ever made with it.
   const erp = erpServices(
-    createErpClient({ baseUrl: env.ERP_BASE_URL!, fetch: recordingFetch(() => suffix) }),
+    createErpClient({
+      baseUrl: env.ERP_BASE_URL || 'https://erp.invalid/',
+      fetch: recordingFetch(() => suffix),
+    }),
   );
   const withSuffix = async <T>(s: string, run: () => Promise<T>) => {
     suffix = s;
