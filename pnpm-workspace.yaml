@@ -1,0 +1,12 @@
+packages:
+  - apps/*
+minimumReleaseAgeExclude:
+  - '@vitejs/plugin-react@6.3.1'
+
+# Packages allowed to run install scripts (pnpm blocks all others).
+allowBuilds:
+  esbuild: true
+
+overrides:
+  # drizzle-kit pulls an old esbuild via @esbuild-kit (GHSA-67mh-4wv8-2f99, dev-only).
+  '@esbuild-kit/core-utils>esbuild': ^0.25.0

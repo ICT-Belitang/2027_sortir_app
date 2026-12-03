@@ -1,0 +1,57 @@
+# Local development stack: PostgreSQL 18, api, web.
+#   cp .env.example .env   # set POSTGRES_PASSWORD
+#   docker compose up --build
+# Web: http://localhost:8080   API: http://localhost:3000/health/ready
+# The compose database listens on host port ${DB_HOST_PORT:-5433} so it does not clash
+# with a PostgreSQL already installed on this PC (5432).
+
+services:
+  db:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-sortirapp}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-sortirapp}
+    ports:
+      - '127.0.0.1:${DB_HOST_PORT:-5433}:5432'
+    volumes:
+      # PostgreSQL 18 images keep data under /var/lib/postgresql/18/docker
+      - pgdata:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      target: api
+    restart: unless-stopped
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3000
+      DATABASE_URL: postgres://${POSTGRES_USER:-sortirapp}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-sortirapp}
+    ports:
+      - '127.0.0.1:3000:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      target: web
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:8080:8080'
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
