@@ -1,6 +1,7 @@
 import { SignIn, useAuth, UserButton, useUser } from '@clerk/react';
 import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
 import { hasRole, parseRole, type Role } from './auth/roles';
+import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePage } from './pages/HomePage';
 
@@ -15,6 +16,7 @@ export function App() {
           <Route index element={<HomePage />} />
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
+            <Route path="admin/erp-accounts" element={<AdminErpAccountsPage />} />
           </Route>
         </Route>
       </Route>
@@ -57,7 +59,12 @@ function Layout() {
           Turus Sortir v2
         </Link>
         <nav style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
-          {hasRole(role, 'admin') && <Link to="/admin/users">Pengguna</Link>}
+          {hasRole(role, 'admin') && (
+            <>
+              <Link to="/admin/users">Pengguna</Link>
+              <Link to="/admin/erp-accounts">Akun ERP</Link>
+            </>
+          )}
           <UserButton />
         </nav>
       </header>

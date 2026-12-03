@@ -29,6 +29,18 @@ const EnvSchema = z.object({
     z.url({ protocol: /^https$/ }).optional(),
   ),
   ERP_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  /**
+   * Encrypts the per-site ERP passwords in erp_accounts (ICT-24): 32 random bytes,
+   * base64. Only in the server's .env, never in git or the database. Without it the
+   * ERP account endpoints answer 503 and no ERP call can be made.
+   */
+  ERP_CRED_MASTER_KEY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .refine((s) => Buffer.from(s, 'base64').length === 32, 'must be 32 bytes, base64')
+      .optional(),
+  ),
 });
 
 /** Empty string counts as unset, so `KEY=` in .env behaves like a missing key. */

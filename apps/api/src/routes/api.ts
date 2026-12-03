@@ -6,6 +6,7 @@ import type { SessionUser } from '../auth/session.js';
 import { upsertAppUser } from '../auth/user-sync.js';
 import type { Db } from '../db/client.js';
 import { appUsers, sites } from '../db/schema.js';
+import { erpAccountRoutes, type ErpRuntime } from './erp-accounts.js';
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -31,10 +32,11 @@ const userColumns = {
 };
 
 /** Every route in here needs a signed-in user with at least the route's `minRole`. */
-export const apiRoutes: FastifyPluginAsync<{ db: Db; auth: AuthProvider | null }> = async (
-  app,
-  { db, auth },
-) => {
+export const apiRoutes: FastifyPluginAsync<{
+  db: Db;
+  auth: AuthProvider | null;
+  erp: ErpRuntime;
+}> = async (app, { db, auth, erp }) => {
   app.decorateRequest('user', null);
   if (auth) await auth.register(app);
 
@@ -88,4 +90,7 @@ export const apiRoutes: FastifyPluginAsync<{ db: Db; auth: AuthProvider | null }
       .orderBy(appUsers.name);
     return { users };
   });
+
+  // Child plugin: inherits the auth hook above.
+  await app.register(erpAccountRoutes, { db, erp });
 };
