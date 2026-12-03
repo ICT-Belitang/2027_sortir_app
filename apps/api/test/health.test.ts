@@ -1,6 +1,7 @@
-import type pg from 'pg';
+﻿import type pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
+import type { Db } from '../src/db/client.js';
 import { loadEnv } from '../src/env.js';
 
 const env = loadEnv({
@@ -18,17 +19,17 @@ const fakePool = (ok: boolean) =>
 
 describe('health routes', () => {
   it('GET /health is always ok', async () => {
-    const app = await buildApp({ env, pool: fakePool(false) });
+    const app = await buildApp({ env, pool: fakePool(false), db: {} as Db, auth: null });
     const res = await app.inject({ method: 'GET', url: '/health' });
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({ status: 'ok' });
   });
 
   it('GET /health/ready reports the database without leaking the error', async () => {
-    const up = await buildApp({ env, pool: fakePool(true) });
+    const up = await buildApp({ env, pool: fakePool(true), db: {} as Db, auth: null });
     expect((await up.inject({ method: 'GET', url: '/health/ready' })).statusCode).toBe(200);
 
-    const down = await buildApp({ env, pool: fakePool(false) });
+    const down = await buildApp({ env, pool: fakePool(false), db: {} as Db, auth: null });
     const res = await down.inject({ method: 'GET', url: '/health/ready' });
     expect(res.statusCode).toBe(503);
     expect(res.body).not.toContain('connection refused');

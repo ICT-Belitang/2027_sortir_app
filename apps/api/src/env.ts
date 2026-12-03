@@ -15,7 +15,18 @@ const EnvSchema = z.object({
         .filter(Boolean),
     ),
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+
+  // Clerk (ICT-9). Optional so the stack still starts without them (CI smoke test),
+  // but every /api route then answers 503 instead of letting anyone in.
+  CLERK_PUBLISHABLE_KEY: optionalSecret(/^pk_(test|live)_/),
+  CLERK_SECRET_KEY: optionalSecret(/^sk_(test|live)_/),
+  CLERK_WEBHOOK_SIGNING_SECRET: optionalSecret(/^whsec_/),
 });
+
+/** Empty string counts as unset, so `KEY=` in .env behaves like a missing key. */
+function optionalSecret(format: RegExp) {
+  return z.preprocess((v) => (v === '' ? undefined : v), z.string().regex(format).optional());
+}
 
 export type Env = z.infer<typeof EnvSchema>;
 

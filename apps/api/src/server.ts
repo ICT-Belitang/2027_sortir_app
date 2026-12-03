@@ -3,8 +3,8 @@ import { createDb } from './db/client.js';
 import { loadEnv } from './env.js';
 
 const env = loadEnv();
-const { pool } = createDb(env.DATABASE_URL);
-const app = await buildApp({ env, pool });
+const { db, pool } = createDb(env.DATABASE_URL);
+const app = await buildApp({ env, pool, db });
 
 const shutdown = async (signal: string) => {
   app.log.info({ signal }, 'shutting down');

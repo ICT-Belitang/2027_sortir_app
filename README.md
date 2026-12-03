@@ -101,6 +101,33 @@ Migrations:
 The seed (`apps/api/src/db/seeding.ts`) creates site `BPR1` and placeholder terminals
 `T01`–`T03`. Rename them to the real weighbridge PCs before go-live.
 
+## Login and roles (ICT-9)
+
+Login is Clerk (application "Sortir APP"). Sign-up is turned off (restricted mode): an admin
+creates each user in the Clerk Dashboard (Users → Create user) with a **username and
+password** (at least 8 characters). There is no email and no MFA, so Clerk's "device trust"
+(a code on new devices) is also off.
+
+Each user's Clerk **public metadata** holds:
+
+```json
+{ "role": "operator", "site": "BPR1", "nik": "1234567890" }
+```
+
+- `role` is `operator` or `admin`. Roles are hierarchical: an admin can do everything an
+  operator can. Code checks `hasRole(user, 'operator')`, never `role === 'operator'`.
+- `site` is a `sites.code`. A user without a valid `role` can sign in but gets 403 everywhere.
+- The session token carries `role` and `site` as custom claims (Clerk → Sessions →
+  Customize session token), so a role change applies within about a minute.
+
+API rules (`apps/api/src/routes/api.ts`): every `/api/*` route needs a session (401 without),
+and at least `operator` (403 otherwise). Admin-only routes set `config: { minRole: 'admin' }`.
+Without Clerk keys every `/api` route answers 503.
+
+`app_users` mirrors Clerk users through the webhook `POST /api/webhooks/clerk` (events
+`user.created`, `user.updated`, `user.deleted`; set `CLERK_WEBHOOK_SIGNING_SECRET`). Webhooks
+can't reach a dev PC, so a user is also mirrored on their first `/api/me` call.
+
 ## Secrets
 
 `.env` is git-ignored. Never commit real passwords, Clerk keys or `ERP_CRED_MASTER_KEY`.

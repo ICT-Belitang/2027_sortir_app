@@ -1,29 +1,88 @@
-import { useEffect, useState } from 'react';
-import { formatKg } from './format';
+import { SignIn, useAuth, UserButton, useUser } from '@clerk/react';
+import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
+import { hasRole, parseRole, type Role } from './auth/roles';
+import { AdminUsersPage } from './pages/AdminUsersPage';
+import { HomePage } from './pages/HomePage';
 
-type ApiState = 'checking' | 'ok' | 'down';
-
-/** Placeholder shell. Clerk sign-in, routing and screens come in ICT-14. */
+/** Routes. Sign-up has no route: users are created by an admin in Clerk (ICT-9). */
 export function App() {
-  const [api, setApi] = useState<ApiState>('checking');
-
-  useEffect(() => {
-    const ctrl = new AbortController();
-    fetch('/health/ready', { signal: ctrl.signal })
-      .then((r) => setApi(r.ok ? 'ok' : 'down'))
-      .catch(() => {
-        if (!ctrl.signal.aborted) setApi('down');
-      });
-    return () => ctrl.abort();
-  }, []);
-
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', padding: 32 }}>
-      <h1>Turus Sortir v2</h1>
-      <p>
-        API: <strong>{api}</strong>
-      </p>
-      <p style={{ color: '#666' }}>Contoh format berat: {formatKg(1850)}</p>
+    <Routes>
+      {/* Splat route: Clerk's SignIn uses nested paths (factor-two, etc.). */}
+      <Route path="/sign-in/*" element={<SignInPage />} />
+      <Route element={<RequireRole role="operator" />}>
+        <Route element={<Layout />}>
+          <Route index element={<HomePage />} />
+          <Route element={<RequireRole role="admin" />}>
+            <Route path="admin/users" element={<AdminUsersPage />} />
+          </Route>
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}
+
+export function useRole(): Role | null {
+  const { user } = useUser();
+  return parseRole(user?.publicMetadata.role);
+}
+
+/** Signed out → sign-in page. Signed in without the role → "no access". */
+function RequireRole({ role }: { role: Role }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const userRole = useRole();
+  if (!isLoaded) return <p style={styles.page}>Memuat…</p>;
+  if (!isSignedIn) return <Navigate to="/sign-in" replace />;
+  if (!hasRole(userRole, role)) {
+    return (
+      <main style={styles.page}>
+        <h1>Tidak ada akses</h1>
+        <p>
+          Akun Anda belum diberi peran {role === 'admin' ? 'admin' : 'operator'}. Hubungi admin ICT.
+        </p>
+        <UserButton />
+      </main>
+    );
+  }
+  return <Outlet />;
+}
+
+function Layout() {
+  const role = useRole();
+  return (
+    <div style={{ fontFamily: 'system-ui, sans-serif' }}>
+      <header style={styles.header}>
+        <Link to="/" style={{ fontWeight: 600, color: 'inherit', textDecoration: 'none' }}>
+          Turus Sortir v2
+        </Link>
+        <nav style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+          {hasRole(role, 'admin') && <Link to="/admin/users">Pengguna</Link>}
+          <UserButton />
+        </nav>
+      </header>
+      <main style={styles.page}>
+        <Outlet />
+      </main>
+    </div>
+  );
+}
+
+function SignInPage() {
+  return (
+    <main style={{ ...styles.page, display: 'grid', placeItems: 'center', minHeight: '80vh' }}>
+      <SignIn routing="path" path="/sign-in" />
     </main>
   );
 }
+
+const styles = {
+  page: { fontFamily: 'system-ui, sans-serif', padding: 32 },
+  header: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    padding: '12px 32px',
+    borderBottom: '1px solid #ddd',
+  },
+} as const;
