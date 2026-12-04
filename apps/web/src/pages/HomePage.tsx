@@ -31,13 +31,35 @@ export function HomePage() {
             <span className="muted">Input jumlah zak per grade untuk nota timbang.</span>
           </Link>
         </li>
+        <li>
+          <Link to="/riwayat" className="card home-card">
+            <strong>Riwayat</strong>
+            <span className="muted">
+              Turus terminal ini atau seluruh site, status PR, batalkan.
+            </span>
+          </Link>
+        </li>
         {hasRole(data.role, 'admin') && (
-          <li>
-            <Link to="/terminal" className="card home-card">
-              <strong>Setting Terminal</strong>
-              <span className="muted">Lihat dan lepas terminal yang dipakai di site ini.</span>
-            </Link>
-          </li>
+          <>
+            <li>
+              <Link to="/terminal" className="card home-card">
+                <strong>Setting Terminal</strong>
+                <span className="muted">Lihat dan lepas terminal yang dipakai di site ini.</span>
+              </Link>
+            </li>
+            <li>
+              <Link to="/admin/erp-sync" className="card home-card">
+                <strong>ERP Sync</strong>
+                <span className="muted">Status posting PR ke ERP dan kirim ulang yang gagal.</span>
+              </Link>
+            </li>
+            <li>
+              <Link to="/admin/users" className="card home-card">
+                <strong>Pengguna</strong>
+                <span className="muted">Atur peran dan site pengguna.</span>
+              </Link>
+            </li>
+          </>
         )}
       </ul>
     </>

@@ -359,6 +359,8 @@ describe.skipIf(!url)('turus API', () => {
     expect(t.code).toMatch(/^TRS-\d{8}-\d{4}$/);
     expect(t).toMatchObject({
       status: 'waiting',
+      // No PR queued until the weighing is done (ICT-16 history shows this).
+      erpStatus: null,
       notaNo: erp.notaNo(1),
       supplierName: 'Supplier Test A',
       warehouseName: 'Gudang A',

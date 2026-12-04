@@ -114,6 +114,10 @@ const headerColumns = {
   postedAt: turusHeader.postedAt,
   cancelledAt: turusHeader.cancelledAt,
   cancelReason: turusHeader.cancelReason,
+  /** PR posting (ICT-16 history): null until weighing is done and the PR is queued. */
+  erpStatus: erpOutbox.status,
+  erpAttempts: erpOutbox.attempts,
+  erpLastError: erpOutbox.lastError,
 };
 
 export const turusRoutes: FastifyPluginAsync<{
@@ -130,6 +134,7 @@ export const turusRoutes: FastifyPluginAsync<{
       .from(turusHeader)
       .leftJoin(terminals, eq(turusHeader.terminalId, terminals.id))
       .innerJoin(appUsers, eq(turusHeader.createdBy, appUsers.id))
+      .leftJoin(erpOutbox, eq(erpOutbox.turusId, turusHeader.id))
       .where(where);
 
   /** Header + lines; 404 unless the caller's site owns it (admins see every site). */

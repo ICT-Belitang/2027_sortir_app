@@ -1,0 +1,184 @@
+/* Riwayat turus and admin lists (ICT-16). Tokens from styles.css. */
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+
+.segmented {
+  display: inline-flex;
+}
+
+.segmented button {
+  border-radius: 0;
+}
+
+.segmented button:first-child {
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+
+.segmented button:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+  margin-left: -1px;
+}
+
+.segmented button[aria-pressed='true'],
+.segmented button[aria-pressed='true']:hover:not(:disabled) {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.history td,
+.history th {
+  vertical-align: top;
+}
+
+.block {
+  display: block;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+button.link {
+  white-space: nowrap;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-secondary);
+  text-decoration: underline;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--color-primary);
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.badge-neutral {
+  color: var(--color-muted-foreground);
+  background: var(--color-muted);
+}
+
+.badge-info {
+  color: var(--color-primary);
+  background: #eff6ff;
+}
+
+.badge-success {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+
+.badge-warning {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+
+.badge-danger {
+  color: var(--color-destructive);
+  background: var(--color-destructive-bg);
+}
+
+.confirm.wide {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.confirm textarea {
+  width: 100%;
+  resize: vertical;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ERP Sync counters: each one filters the list. */
+.counters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.counters button[aria-pressed='true'],
+.counters button[aria-pressed='true']:hover:not(:disabled) {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.counters button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+
+.counter {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+.counter-n {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.counter-warning .counter-n {
+  color: var(--color-warning);
+}
+
+.counter-danger .counter-n {
+  color: var(--color-destructive);
+}
+
+.counter-success .counter-n {
+  color: var(--color-success);
+}
+
+.error-cell {
+  max-width: 360px;
+  overflow-wrap: anywhere;
+}
+
+.confirm-inline input {
+  width: 160px;
+}
+
+label.check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 40px;
+  cursor: pointer;
+}
+
+label.check input {
+  min-height: 0;
+  width: 18px;
+  height: 18px;
+}

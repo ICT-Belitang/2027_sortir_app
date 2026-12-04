@@ -2,8 +2,10 @@ import { SignIn, useAuth, UserButton, useUser } from '@clerk/react';
 import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
 import { hasRole, parseRole, type Role } from './auth/roles';
 import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
+import { AdminErpSyncPage } from './pages/AdminErpSyncPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePage } from './pages/HomePage';
+import { RiwayatPage } from './pages/RiwayatPage';
 import { SortirPage } from './pages/SortirPage';
 import { TerminalPage } from './pages/TerminalPage';
 
@@ -17,10 +19,12 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
           <Route path="sortir" element={<SortirPage />} />
+          <Route path="riwayat" element={<RiwayatPage />} />
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
             <Route path="admin/erp-accounts" element={<AdminErpAccountsPage />} />
             <Route path="terminal" element={<TerminalPage />} />
+            <Route path="admin/erp-sync" element={<AdminErpSyncPage />} />
           </Route>
         </Route>
       </Route>
@@ -60,13 +64,24 @@ function Layout() {
     <div style={{ fontFamily: 'system-ui, sans-serif' }}>
       <header style={styles.header}>
         <Link to="/" style={{ fontWeight: 600, color: 'inherit', textDecoration: 'none' }}>
-          Turus Sortir v2
+          <span style={{ whiteSpace: 'nowrap' }}>Turus Sortir v2</span>
         </Link>
-        <nav style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+        <nav
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'flex-end',
+            gap: '8px 16px',
+            alignItems: 'center',
+            whiteSpace: 'nowrap',
+          }}
+        >
           <Link to="/sortir">Sortir</Link>
+          <Link to="/riwayat">Riwayat</Link>
           {hasRole(role, 'admin') && (
             <>
               <Link to="/terminal">Terminal</Link>
+              <Link to="/admin/erp-sync">ERP Sync</Link>
               <Link to="/admin/users">Pengguna</Link>
               <Link to="/admin/erp-accounts">Akun ERP</Link>
             </>
@@ -95,6 +110,7 @@ const styles = {
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 16,
     padding: '12px 32px',
     borderBottom: '1px solid #ddd',
   },

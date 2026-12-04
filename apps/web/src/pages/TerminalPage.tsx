@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useApiGet, useApiSend } from '../api';
+import { formatDateTime } from '../format';
 import './sortir.css'; // .sortir layout and .grid table
 
 interface TerminalRow {
@@ -11,9 +12,6 @@ interface TerminalRow {
   assignedAt: string | null;
   assignedTo: { name: string | null } | null;
 }
-
-const formatDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * Setting Terminal (ICT-14, admin). The choice lives on the server (one terminal per
