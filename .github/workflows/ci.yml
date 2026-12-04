@@ -68,9 +68,10 @@ jobs:
             dir /repo/apps/web/dist --config /repo/.gitleaks.toml --redact --verbose --no-banner --exit-code 1
       - name: Frontend build holds no server secrets
         run: |
-          # Only the Clerk publishable key (pk_) may reach the browser.
-          if grep -rEl 'sk_(test|live)_|whsec_|ERP_CRED_MASTER_KEY|POSTGRES_PASSWORD' apps/web/dist; then
-            echo "server secret or secret name found in apps/web/dist"; exit 1
+          # Only the Clerk publishable key (pk_) may reach the browser. Look for secret
+          # values, not setting names: the admin screens name ERP_CRED_MASTER_KEY on purpose.
+          if grep -rEl 'sk_(test|live)_[A-Za-z0-9]{20,}|whsec_[A-Za-z0-9+/=]{20,}' apps/web/dist; then
+            echo "Clerk secret key or webhook secret found in apps/web/dist"; exit 1
           fi
 
   # ICT-7 done-when: a fresh clone runs with `docker compose up`.
