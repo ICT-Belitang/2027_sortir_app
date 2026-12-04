@@ -60,10 +60,12 @@ jobs:
       # ICT-18: no secrets in the repo (whole history) or in the built frontend.
       - name: Secret scan (gitleaks)
         run: |
+          # --verbose shows file, line, commit and rule; --redact still hides the value.
+          # Known CI dummy values are allowed in .gitleaks.toml.
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
-            git /repo --redact --no-banner --exit-code 1
-          docker run --rm -v "$PWD/apps/web/dist:/dist:ro" zricethezav/gitleaks:v8.21.2 \
-            dir /dist --redact --no-banner --exit-code 1
+            git /repo --config /repo/.gitleaks.toml --redact --verbose --no-banner --exit-code 1
+          docker run --rm -v "$PWD:/repo:ro" zricethezav/gitleaks:v8.21.2 \
+            dir /repo/apps/web/dist --config /repo/.gitleaks.toml --redact --verbose --no-banner --exit-code 1
       - name: Frontend build holds no server secrets
         run: |
           # Only the Clerk publishable key (pk_) may reach the browser.

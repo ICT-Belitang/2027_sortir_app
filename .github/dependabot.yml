@@ -18,6 +18,11 @@ updates:
     groups:
       npm-minor-patch:
         update-types: [minor, patch]
+    ignore:
+      # typescript-eslint 8 refuses TypeScript 7 (lint stops). Remove this once
+      # typescript-eslint supports it: github.com/typescript-eslint/typescript-eslint/issues/10940
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: deps
 

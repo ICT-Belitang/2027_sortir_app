@@ -1,0 +1,16 @@
+# gitleaks (ICT-18): the default rules, plus the CI-only dummy values below.
+# Allow these exact strings only, never whole files or rules: a real secret next to them
+# must still be found. Each entry says where it is used.
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Dummy values used only by CI checks"
+regexes = [
+  # Throwaway passwords for the CI database (.github/workflows/ci.yml).
+  '''ci-only-password''',
+  '''ci0only0password''',
+  # Fake Clerk publishable key for ci.example (ci.yml web-config checks); not a real instance.
+  '''pk_test_Y2kuZXhhbXBsZSQ''',
+]
