@@ -5,6 +5,7 @@ import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePage } from './pages/HomePage';
 import { SortirPage } from './pages/SortirPage';
+import { TerminalPage } from './pages/TerminalPage';
 
 /** Routes. Sign-up has no route: users are created by an admin in Clerk (ICT-9). */
 export function App() {
@@ -19,6 +20,7 @@ export function App() {
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
             <Route path="admin/erp-accounts" element={<AdminErpAccountsPage />} />
+            <Route path="terminal" element={<TerminalPage />} />
           </Route>
         </Route>
       </Route>
@@ -64,6 +66,7 @@ function Layout() {
           <Link to="/sortir">Sortir</Link>
           {hasRole(role, 'admin') && (
             <>
+              <Link to="/terminal">Terminal</Link>
               <Link to="/admin/users">Pengguna</Link>
               <Link to="/admin/erp-accounts">Akun ERP</Link>
             </>

@@ -305,7 +305,20 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
     );
   }
 
-  const notaList = notas.data?.notas ?? [];
+  const allNotas = notas.data?.notas ?? [];
+  // A nota number the ERP holds twice is not processed: it is left out of the list and
+  // shown as a notice, so the operator knows why that truck's nota is missing.
+  const notaList = allNotas.filter((n) => !n.duplicate);
+  const duplicateNotas = [...new Set(allNotas.filter((n) => n.duplicate).map((n) => n.notaNo))].map(
+    (notaNo) => {
+      const same = allNotas.filter((n) => n.notaNo === notaNo);
+      return {
+        notaNo,
+        count: same.length,
+        plates: [...new Set(same.map((n) => n.truckPlate ?? '-'))].join(', '),
+      };
+    },
+  );
   const masterError = [notas, products, warehouses].find((q) => q.error)?.error;
 
   return (
@@ -326,6 +339,21 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
           <button type="button" onClick={reset}>
             Buang draft
           </button>
+        </div>
+      )}
+      {duplicateNotas.length > 0 && (
+        <div className="alert alert-warning duplicate-notas" role="status">
+          <strong>Nota timbang ganda di ERP, tidak diproses:</strong>
+          <ul>
+            {duplicateNotas.map((d) => (
+              <li key={d.notaNo}>
+                <strong>{d.notaNo}</strong> dipakai {d.count} nota timbang (kendaraan {d.plates})
+              </li>
+            ))}
+          </ul>
+          <span>
+            Nota ini tidak bisa disortir sampai nomornya diperbaiki di ERP. Hubungi admin.
+          </span>
         </div>
       )}
       {masterError && (
@@ -386,16 +414,17 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
                         : 'Tidak ada nota yang belum disortir'}
                   </option>
                   {draft.notaNo && !notaList.some((n) => n.notaNo === draft.notaNo) && (
-                    <option value={draft.notaNo}>{draft.notaNo} (tidak tersedia lagi)</option>
+                    <option value={draft.notaNo}>
+                      {draft.notaNo} (
+                      {duplicateNota ? 'nomor ganda, tidak diproses' : 'tidak tersedia lagi'})
+                    </option>
                   )}
                   {notaList.map((n) => (
-                    <option key={n.notaId} value={n.notaNo} disabled={n.duplicate}>
+                    <option key={n.notaId} value={n.notaNo}>
                       {n.notaNo} · {n.truckPlate ?? '-'} ·{' '}
-                      {n.duplicate
-                        ? 'nomor ganda di ERP, hubungi admin'
-                        : n.weighingDone && n.nettoKg
-                          ? `netto ${formatKg(n.nettoKg)}`
-                          : 'belum selesai timbang'}
+                      {n.weighingDone && n.nettoKg
+                        ? `netto ${formatKg(n.nettoKg)}`
+                        : 'belum selesai timbang'}
                     </option>
                   ))}
                 </select>
