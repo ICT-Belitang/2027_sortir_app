@@ -18,6 +18,12 @@ export function fakeAuth(
       if (!u) throw new Error(`fake Clerk: no user ${id}`);
       return u;
     },
+    async updateAccess(id, access) {
+      const u = users[id];
+      if (!u) throw new Error(`fake Clerk: no user ${id}`);
+      users[id] = { ...u, publicMetadata: { ...u.publicMetadata, ...access } };
+      return users[id];
+    },
   };
 }
 

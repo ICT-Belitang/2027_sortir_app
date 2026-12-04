@@ -4,10 +4,10 @@
  * Request bodies are never logged or echoed back: they can contain an ERP password.
  */
 import { eq } from 'drizzle-orm';
-import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
-import { appUsers, sites } from '../db/schema.js';
+import { sites } from '../db/schema.js';
 import {
   ErpAccountMissingError,
   listAccounts,
@@ -19,6 +19,7 @@ import {
 } from '../erp/accounts.js';
 import { ErpError } from '../erp/errors.js';
 import { HttpError, parse } from '../http/errors.js';
+import { actorOf } from './actor.js';
 import type { ErpServices } from '../erp/services.js';
 
 export interface ErpRuntime {
@@ -62,20 +63,6 @@ export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> =
     if (!row) throw new HttpError(404, 'site_not_found', 'Site tidak ditemukan');
   };
 
-  const actorOf = async (req: FastifyRequest) => {
-    const clerkUserId = req.user!.clerkUserId;
-    const [row] = await db
-      .select({ id: appUsers.id })
-      .from(appUsers)
-      .where(eq(appUsers.clerkUserId, clerkUserId));
-    return {
-      appUserId: row?.id ?? null,
-      clerkUserId,
-      ip: req.ip,
-      userAgent: req.headers['user-agent'],
-    };
-  };
-
   app.get(base, admin, async () => ({
     environment: erp.environment,
     keyConfigured: !!erp.masterKey,
@@ -95,7 +82,7 @@ export const erpAccountRoutes: FastifyPluginAsync<{ db: Db; erp: ErpRuntime }> =
         erp.environment,
         siteId,
         body,
-        await actorOf(req),
+        await actorOf(db, req),
       );
       return reply.code(result.created ? 201 : 200).send(result);
     } catch (err) {

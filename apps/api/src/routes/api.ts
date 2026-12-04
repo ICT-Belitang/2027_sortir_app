@@ -8,6 +8,7 @@ import type { Db } from '../db/client.js';
 import { appUsers, sites } from '../db/schema.js';
 import { createSiteErp } from '../erp/site-erp.js';
 import type { ApiDocs } from '../http/openapi.js';
+import { adminRoutes } from './admin.js';
 import { contextResolver } from './context.js';
 import { erpAccountRoutes, type ErpRuntime } from './erp-accounts.js';
 import { masterRoutes } from './master.js';
@@ -94,7 +95,7 @@ export const apiRoutes: FastifyPluginAsync<{
     };
   });
 
-  /** Admin only: everyone mirrored from Clerk. */
+  /** Admin only: everyone mirrored from Clerk. Kept for the web app; same as /api/v1/admin/users. */
   app.get('/api/admin/users', { config: { minRole: 'admin' } }, async () => {
     const users = await db
       .select(userColumns)
@@ -144,6 +145,7 @@ export const apiRoutes: FastifyPluginAsync<{
   const caller = contextResolver(db, auth);
   const siteErp = createSiteErp(db, erp);
   await app.register(erpAccountRoutes, { db, erp });
+  await app.register(adminRoutes, { db, auth, docs });
   await app.register(masterRoutes, { db, siteErp, caller, docs });
   await app.register(terminalRoutes, { db, caller, docs });
   await app.register(turusRoutes, { db, siteErp, caller, docs });

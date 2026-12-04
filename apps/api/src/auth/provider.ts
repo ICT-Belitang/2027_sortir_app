@@ -13,6 +13,14 @@ export interface AuthProvider {
   authenticate(req: FastifyRequest): SessionUser | null;
   /** Loads a user from Clerk, for the first-call sync into app_users. */
   fetchUser(clerkUserId: string): Promise<ClerkUserFields>;
+  /**
+   * Sets publicMetadata.role / publicMetadata.site in Clerk (deep merge; other keys stay)
+   * and returns the updated user (ICT-13). Session tokens pick it up within about a minute.
+   */
+  updateAccess(
+    clerkUserId: string,
+    access: { role?: string; site?: string | null },
+  ): Promise<ClerkUserFields>;
 }
 
 /** Clerk-backed provider, or null when the Clerk keys are not configured. */
@@ -37,6 +45,11 @@ export function createClerkAuth(env: Env): AuthProvider | null {
     },
     async fetchUser(clerkUserId) {
       return fromBackendUser(await client.users.getUser(clerkUserId));
+    },
+    async updateAccess(clerkUserId, access) {
+      return fromBackendUser(
+        await client.users.updateUserMetadata(clerkUserId, { publicMetadata: access }),
+      );
     },
   };
 }
