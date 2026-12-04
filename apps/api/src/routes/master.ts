@@ -183,6 +183,22 @@ export const masterRoutes: FastifyPluginAsync<{
 
   docs.add({
     method: 'get',
+    path: '/api/v1/master/products/:productId/type',
+    summary: 'GABAH atau bukan (kategori produk ERP), untuk pratinjau PR',
+    tag,
+    minRole: 'operator',
+    params: ProductParams,
+    responses,
+  });
+  app.get('/api/v1/master/products/:productId/type', async (req) => {
+    const { productId } = parse(ProductParams, req.params);
+    const site = requireSite(await caller(req));
+    // null: the ERP gives no category; the PR then waits only when selisih < 0.
+    return { productId, productType: await siteErp.productType(site.id, productId) };
+  });
+
+  docs.add({
+    method: 'get',
     path: '/api/v1/master/truck-types',
     summary: 'Jenis truk',
     tag,

@@ -10,6 +10,7 @@ import { HttpError } from '../http/errors.js';
 import type { ErpRuntime } from '../routes/erp-accounts.js';
 import { ErpAccountMissingError, loginForSite } from './accounts.js';
 import { ErpError } from './errors.js';
+import { erpProductTypes } from './product-types.js';
 import type { ErpServices } from './services.js';
 
 /** Seconds each lookup is cached. Notas change often; master data rarely. */
@@ -89,6 +90,11 @@ export function createSiteErp(db: Db, erp: ErpRuntime, now = () => Date.now()) {
     grades: (siteId: string, productId: number) =>
       cached(siteId, `${env}:grades:${productId}`, CACHE_TTL.masterData, (s, l) =>
         s.getRelatedProduct(l.login, productId),
+      ),
+    /** GABAH or not for an item (ICT-12 rule); null while the ERP does not say. */
+    productType: (siteId: string, productId: number) =>
+      cached(siteId, `${env}:ptype:${productId}`, CACHE_TTL.masterData, (s, l) =>
+        erpProductTypes(s).typeOf(l.login, productId),
       ),
     /** Drops cached notas of a site, e.g. after a turus was saved. */
     forgetNotas: (siteId: string) => cache.delete(`${env}:notas:${siteId}`),

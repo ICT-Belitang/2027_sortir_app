@@ -4,6 +4,7 @@ import { hasRole, parseRole, type Role } from './auth/roles';
 import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePage } from './pages/HomePage';
+import { SortirPage } from './pages/SortirPage';
 
 /** Routes. Sign-up has no route: users are created by an admin in Clerk (ICT-9). */
 export function App() {
@@ -14,6 +15,7 @@ export function App() {
       <Route element={<RequireRole role="operator" />}>
         <Route element={<Layout />}>
           <Route index element={<HomePage />} />
+          <Route path="sortir" element={<SortirPage />} />
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
             <Route path="admin/erp-accounts" element={<AdminErpAccountsPage />} />
@@ -59,6 +61,7 @@ function Layout() {
           Turus Sortir v2
         </Link>
         <nav style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+          <Link to="/sortir">Sortir</Link>
           {hasRole(role, 'admin') && (
             <>
               <Link to="/admin/users">Pengguna</Link>

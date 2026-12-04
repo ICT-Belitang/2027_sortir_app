@@ -1,3 +1,4 @@
+import { Link } from 'react-router';
 import { useApiGet } from '../api';
 
 interface Me {
@@ -7,7 +8,7 @@ interface Me {
   site: string | null;
 }
 
-/** Placeholder home. The sortir screens come in ICT-14. */
+/** Home: profile and the way into the Sortir screen. */
 export function HomePage() {
   const { data, error, loading } = useApiGet<Me>('/api/me');
 
@@ -25,6 +26,9 @@ export function HomePage() {
         <dt>NIK</dt>
         <dd style={{ margin: 0 }}>{data.nik ?? '-'}</dd>
       </dl>
+      <p>
+        <Link to="/sortir">Mulai sortir →</Link>
+      </p>
     </>
   );
 }

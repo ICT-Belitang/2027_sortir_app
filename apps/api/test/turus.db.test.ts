@@ -71,6 +71,14 @@ function fakeErp(orgId: number, tag: string) {
           return [{ C_BPartner_ID: '5001', Name: 'Supplier Test A', Value: 'V-1' }];
         case 'getProductHasRltd':
           return [{ M_Product_ID: '7001', Name: 'Gabah', Value: 'GB' }];
+        case 'getProducts':
+          return filters?.M_Product_ID === 7001
+            ? [{ M_Product_ID: '7001', Name: 'Gabah', Value: 'GB', M_Product_Category_ID: '9001' }]
+            : [];
+        case 'getProductCategory':
+          return filters?.M_Product_Category_ID === 9001
+            ? [{ M_Product_Category_ID: '9001', Name: 'GABAH TEST', Value: 'GT' }]
+            : [];
         case 'getRelatedProduct':
           return filters?.M_Product_ID === 7001
             ? [
@@ -276,6 +284,14 @@ describe.skipIf(!url)('turus API', () => {
       3,
     );
     expect((await req('GET', '/master/truck-types', clerk.op)).json().truckTypes).toHaveLength(1);
+    // GABAH or not, for the PR preview (getProducts -> getProductCategory).
+    expect((await req('GET', '/master/products/7001/type', clerk.op)).json()).toEqual({
+      productId: 7001,
+      productType: 'gabah',
+    });
+    expect((await req('GET', '/master/products/7999/type', clerk.op)).json().productType).toBe(
+      null,
+    );
 
     // Cached: a second notas call does not hit the ERP again.
     const before = erp.calls.filter((c) => c === 'getListTimbangan').length;

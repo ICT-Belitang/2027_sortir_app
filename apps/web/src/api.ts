@@ -13,6 +13,7 @@ export class ApiError extends Error {
 /** Error body from the API: a message and, for 400s, the names of the bad fields. */
 export interface ApiErrorBody {
   error?: string;
+  code?: string;
   fields?: string[];
 }
 
@@ -21,7 +22,7 @@ export class ApiRequestError extends ApiError {
     status: number,
     readonly body: ApiErrorBody,
   ) {
-    super(status);
+    super(status, body.code);
     this.message = body.error ?? `API ${status}`;
   }
 }
@@ -50,17 +51,23 @@ export function useApiSend() {
 
 /**
  * GET a JSON endpoint with the Clerk session token. Re-runs when `path` changes or
- * `reload()` is called.
+ * `reload()` is called. A null `path` fetches nothing (e.g. until a choice is made).
  */
-export function useApiGet<T>(path: string) {
+export function useApiGet<T>(path: string | null) {
   const { getToken } = useAuth();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
-  const [state, setState] = useState<{ data?: T; error?: ApiError | Error; loading: boolean }>({
-    loading: true,
-  });
+  // The result remembers which request it answers, so "loading" is derived, never set.
+  const key = path === null ? null : `${version}:${path}`;
+  const [result, setResult] = useState<{
+    key: string;
+    path: string;
+    data?: T;
+    error?: ApiError | Error;
+  } | null>(null);
 
   useEffect(() => {
+    if (path === null || key === null) return;
     const ctrl = new AbortController();
     (async () => {
       const token = await getToken();
@@ -69,19 +76,23 @@ export function useApiGet<T>(path: string) {
         signal: ctrl.signal,
       });
       if (!res.ok) {
-        const body = (await res.json().catch(() => ({}))) as { code?: string };
-        throw new ApiError(res.status, body.code);
+        const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
+        throw new ApiRequestError(res.status, body);
       }
-      setState({ data: (await res.json()) as T, loading: false });
+      setResult({ key, path, data: (await res.json()) as T });
     })().catch((error: unknown) => {
       if (ctrl.signal.aborted) return;
-      setState({
-        error: error instanceof Error ? error : new Error(String(error)),
-        loading: false,
-      });
+      setResult({ key, path, error: error instanceof Error ? error : new Error(String(error)) });
     });
     return () => ctrl.abort();
-  }, [path, getToken, version]);
+  }, [path, key, getToken]);
 
-  return { ...state, reload };
+  const current = key !== null && result?.key === key;
+  return {
+    // Keep showing the last data while a reload runs (no flicker), but only for the same path.
+    data: result?.path === path ? result.data : undefined,
+    error: current ? result?.error : undefined,
+    loading: key !== null && !current,
+    reload,
+  };
 }
