@@ -4,6 +4,10 @@ on:
   pull_request:
   push:
     branches: [main]
+  # ICT-18: weekly, so a new advisory for a dependency we already use fails the audit
+  # even when nobody pushes (Monday 08:00 WIB).
+  schedule:
+    - cron: '0 1 * * 1'
 
 permissions:
   contents: read
@@ -30,6 +34,8 @@ jobs:
       TEST_DATABASE_URL: postgres://sortirapp:ci-only-password@localhost:5432/sortirapp_test
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # full history for the secret scan
       - uses: pnpm/action-setup@v4
       - uses: actions/setup-node@v5
         with:
@@ -51,6 +57,19 @@ jobs:
       # ICT-17: the server scripts run on Linux only; check them here.
       - name: Shell scripts
         run: shellcheck --severity=warning deploy/*.sh docker/*.sh
+      # ICT-18: no secrets in the repo (whole history) or in the built frontend.
+      - name: Secret scan (gitleaks)
+        run: |
+          docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.21.2 \
+            git /repo --redact --no-banner --exit-code 1
+          docker run --rm -v "$PWD/apps/web/dist:/dist:ro" zricethezav/gitleaks:v8.21.2 \
+            dir /dist --redact --no-banner --exit-code 1
+      - name: Frontend build holds no server secrets
+        run: |
+          # Only the Clerk publishable key (pk_) may reach the browser.
+          if grep -rEl 'sk_(test|live)_|whsec_|ERP_CRED_MASTER_KEY|POSTGRES_PASSWORD' apps/web/dist; then
+            echo "server secret or secret name found in apps/web/dist"; exit 1
+          fi
 
   # ICT-7 done-when: a fresh clone runs with `docker compose up`.
   # Dev PCs without virtualization can't run Docker, so this job is the check.
@@ -90,6 +109,19 @@ jobs:
           if web_config 'pk_test_x";alert(1);"'; then
             echo "web-config accepted a value that is not a publishable key"; exit 1
           fi
+      - name: Security headers and rate limit (ICT-18)
+        run: |
+          headers=$(curl -fsSI http://localhost:8080/sortir)
+          echo "$headers"
+          for h in 'content-security-policy: .*frame-ancestors' permissions-policy x-content-type-options \
+                   'x-frame-options: deny' 'cache-control: no-cache'; do
+            echo "$headers" | grep -qiE "^$h" || { echo "missing header: $h"; exit 1; }
+          done
+          test "$(curl -fsSI http://localhost:8080/health/ready | grep -ci '^server: nginx/')" = 0
+          # 300 requests from one IP at once: the burst of 100 passes, the rest get 429.
+          seq 300 | xargs -P 50 -I{} curl -s -o /dev/null -w '%{http_code}\n' \
+            http://localhost:8080/api/me | sort | uniq -c | tee /tmp/codes
+          grep -qE ' 429$' /tmp/codes
       - name: Server compose file is valid (deploy/)
         working-directory: deploy
         run: |

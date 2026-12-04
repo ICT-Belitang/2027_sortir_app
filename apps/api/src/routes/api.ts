@@ -48,7 +48,9 @@ export const apiRoutes: FastifyPluginAsync<{
   app.decorateRequest('user', null);
   if (auth) await auth.register(app);
 
-  app.addHook('preHandler', async (req, reply) => {
+  // onRequest: refuse before the body is parsed (ICT-18). Runs after Clerk's own
+  // onRequest hook, which auth.register added above.
+  app.addHook('onRequest', async (req, reply) => {
     // Fail closed: without Clerk keys nobody gets in.
     if (!auth) {
       return reply
@@ -64,6 +66,11 @@ export const apiRoutes: FastifyPluginAsync<{
     if (!hasRole(user, minRole)) {
       return reply.code(403).send({ error: 'Forbidden', code: 'forbidden' });
     }
+  });
+
+  // Turus and user data must never sit in a browser or proxy cache (ICT-18).
+  app.addHook('onSend', async (_req, reply) => {
+    reply.header('cache-control', 'no-store');
   });
 
   const findUser = async (clerkUserId: string) =>

@@ -50,6 +50,9 @@ services:
       args:
         VITE_CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
     restart: unless-stopped
+    environment:
+      # Runtime config.js and the CSP's Clerk host (docker/web-config.sh).
+      CLERK_PUBLISHABLE_KEY: ${VITE_CLERK_PUBLISHABLE_KEY:-}
     ports:
       - '127.0.0.1:8080:8080'
     depends_on:

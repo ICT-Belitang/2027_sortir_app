@@ -34,6 +34,9 @@ export function createClerkAuth(env: Env): AuthProvider | null {
       await app.register(clerkPlugin, {
         secretKey,
         publishableKey,
+        // Verify the session before the body is read, so the /api guard (also onRequest)
+        // can refuse anonymous requests without parsing their payload (ICT-18).
+        hookName: 'onRequest',
         // Only accept session tokens issued to our own web origins.
         ...(env.CORS_ORIGINS.length ? { authorizedParties: env.CORS_ORIGINS } : {}),
       });

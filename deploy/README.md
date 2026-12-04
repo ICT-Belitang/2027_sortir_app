@@ -163,6 +163,21 @@ Ordinary retries are not tagged. To get an email for these:
 
 When the email arrives, open **ERP Sync** in the app. It shows the row, its last error, and **Kirim ulang**.
 
+## Security scan after each new server (ICT-18)
+
+Run the OWASP ZAP baseline scan from any PC with Docker, against the server's address:
+
+```sh
+docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://<SITE_DOMAIN>
+```
+
+It looks without attacking, so it is safe on production too. Expect no FAIL lines.
+
+Two WARN lines are known and accepted:
+
+- `style-src 'unsafe-inline'` in the CSP: Clerk styles its forms at runtime and needs it;
+- the CSP allowing `*.protect.clerk.com`: Clerk's bot protection.
+
 ## Everyday commands
 
 ```sh

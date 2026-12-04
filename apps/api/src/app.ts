@@ -1,4 +1,4 @@
-import Fastify, { type FastifyError } from 'fastify';
+import Fastify, { type FastifyError, type RouteOptions } from 'fastify';
 import type pg from 'pg';
 import { createClerkAuth, type AuthProvider } from './auth/provider.js';
 import type { Db } from './db/client.js';
@@ -21,6 +21,8 @@ export interface AppDeps {
   auth?: AuthProvider | null;
   /** Defaults to a client for ERP_BASE_URL (null when unset). Pass a fake in tests. */
   erpClient?: ErpClient | null;
+  /** Sees every route as it is added; the security test uses it to check them all (ICT-18). */
+  onRoute?: (route: RouteOptions) => void;
 }
 
 export async function buildApp({ env, pool, db, ...deps }: AppDeps) {
@@ -47,6 +49,7 @@ export async function buildApp({ env, pool, db, ...deps }: AppDeps) {
           },
     trustProxy: true,
   });
+  if (deps.onRoute) app.addHook('onRoute', deps.onRoute);
 
   // One error shape everywhere; never leak internal details to clients (ICT-6, ICT-11).
   app.setErrorHandler<FastifyError | HttpError>((err, req, reply) => {
