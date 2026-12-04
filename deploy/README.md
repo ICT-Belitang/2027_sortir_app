@@ -1,0 +1,173 @@
+# Running Turus on a server (ICT-17)
+
+Staging and production run the same files from this folder. Only `deploy/.env` differs.
+
+|                      | Staging                                                        | Production                                   |
+| -------------------- | -------------------------------------------------------------- | -------------------------------------------- |
+| EC2 (ap-southeast-3) | t4g.small, 30 GB gp3                                           | t4g.medium, 40 GB gp3                        |
+| ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production` |
+| Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)             |
+| Backups              | on the server                                                  | on the server and in S3                      |
+
+If Jakarta has no t4g, use t3a.small / t3a.medium. The images are built for both arm64 and amd64.
+
+## What runs
+
+```
+internet ──443──> caddy ──> web (nginx: app files, /api) ──> api ──> db (PostgreSQL 18)
+                  HTTPS                                      │
+                  Let's Encrypt                               └──> iDempiere
+```
+
+Only Caddy opens ports (80 and 443). The database is not reachable from outside.
+
+Images are built by GitHub Actions (`.github/workflows/images.yml`) after CI passes on `main`:
+
+- `ghcr.io/ict-belitang/turus-api:sha-<commit>`
+- `ghcr.io/ict-belitang/turus-web:sha-<commit>`
+
+Nothing is built on the server, so what passed UAT on staging is exactly what runs in production.
+
+The api applies database migrations each time it starts.
+
+## One-time server setup
+
+1. **Instance.** Launch the instance with Ubuntu 24.04 LTS (arm64 for t4g). Attach an Elastic IP.
+2. **Security group.** Open these only:
+   - 80 and 443 to everyone (Caddy needs 80 for the certificate).
+   - SSH 22 only from the office IP. Better: no SSH, and use Session Manager instead.
+3. **DNS.** Add an A record from `SITE_DOMAIN` to the Elastic IP.
+4. **Instance role (IAM).** Attach a role with:
+   - `AmazonSSMManagedInstanceCore` (for Session Manager);
+   - `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` (for alerts);
+   - production only: `s3:PutObject` on the backup bucket prefix.
+5. **Software.** Install:
+   - Docker Engine and the compose plugin, from Docker's apt repository (docs.docker.com/engine/install/ubuntu);
+   - production: the AWS CLI (`sudo snap install aws-cli --classic`).
+
+   On t4g.small, add a 2 GB swap file.
+
+6. **This folder.** Put it at `/opt/turus/deploy`. Either use a sparse checkout with a read-only deploy key:
+
+   ```sh
+   git clone --depth 1 --filter=blob:none --sparse git@github.com:ICT-Belitang/2027_sortir_app.git /opt/turus
+   cd /opt/turus && git sparse-checkout set deploy
+   ```
+
+   or copy the folder up yourself.
+
+7. **Registry login.** Create a GitHub _classic_ token with only `read:packages`, then:
+
+   ```sh
+   docker login ghcr.io -u <github-user>
+   ```
+
+8. **Settings.**
+
+   ```sh
+   cd /opt/turus/deploy
+   cp .env.example .env
+   chmod 600 .env
+   ```
+
+   Fill in every value. Generate the secrets on the server:
+   - `openssl rand -hex 24` for `POSTGRES_PASSWORD` (letters and digits only, because it goes into a URL);
+   - `openssl rand -base64 32` for `ERP_CRED_MASTER_KEY`. Keep an offline copy.
+
+   Use a different master key on each server.
+
+9. **First deploy.** Use a tag from the Images workflow summary:
+
+   ```sh
+   ./deploy.sh sha-1a2b3c4
+   ```
+
+10. **App setup.** In the app, as admin:
+    - enter each site's ERP login (Akun ERP);
+    - add terminals;
+    - in the Clerk Dashboard, add the webhook `https://<SITE_DOMAIN>/api/webhooks/clerk` (events user.created, user.updated, user.deleted) and put its signing secret in `.env`. Then run `./deploy.sh <same tag>` so the api picks it up.
+11. **Jobs.** Turn on `JOBS_ENABLED=true` only on the one server that should post PRs for that ERP environment, then redeploy the same tag.
+12. **Backups.** Set up backups and alerts (below), then run `./restore-test.sh` once.
+
+## Deploy and roll back
+
+```sh
+cd /opt/turus/deploy
+./deploy.sh sha-1a2b3c4     # back up, pull, restart, wait until healthy, check https
+./deploy.sh --rollback      # start the tag that ran before
+```
+
+If the new version does not become healthy, `deploy.sh` starts the previous tag again by itself. `.deploy-history` lists past deploys.
+
+A rollback does not undo a database migration. If the old version cannot run on the new schema, restore the dump `deploy.sh` took just before (below).
+
+Deploy outside working hours: a restart is a short outage for every site. A PR posting that is in progress gets up to 60 s to finish first.
+
+## Backups
+
+`deploy.sh` backs up before every deploy. Also add a nightly job with `crontab -e` (server time is UTC, so 17:30 UTC is 00:30 WIB):
+
+```
+30 17 * * * cd /opt/turus/deploy && ./backup.sh >> /var/log/turus-backup.log 2>&1
+```
+
+- Dumps go to `BACKUP_DIR` (default `/var/backups/turus`). They are kept for `BACKUP_KEEP_DAYS` days and checked with `pg_restore --list`.
+- Production: set `BACKUP_S3_URI` to a private bucket in ap-southeast-3 with default encryption and a 30-day lifecycle rule. Also add a Data Lifecycle Manager policy for daily EBS snapshots, kept 7 days.
+- **Test a restore** after setup and then monthly. This restores into a scratch database, prints row counts, and drops it; the live database is not touched:
+
+  ```sh
+  ./restore-test.sh
+  ```
+
+**Real restore** (this replaces the live data):
+
+```sh
+docker compose stop api web
+docker compose exec -T db dropdb -U sortirapp sortirapp
+docker compose exec -T db createdb -U sortirapp sortirapp
+docker compose exec -T db pg_restore -U sortirapp -d sortirapp --no-owner < /var/backups/turus/<file>.dump
+docker compose up -d --wait
+```
+
+Before restoring, check the ERP Sync screen for PRs that were posted after the dump. Those PRs exist in the ERP even though the restored database doesn't know about them.
+
+## Alerts
+
+The posting job tags every log line that needs a person with `alert: "erp_posting"`:
+
+- a PR posting ended dead or needs a check in the ERP;
+- an unexpected posting error;
+- a post cut off by a restart;
+- a site with no ERP account;
+- a failed job pass.
+
+Ordinary retries are not tagged. To get an email for these:
+
+1. In `.env`, set:
+
+   ```
+   COMPOSE_FILE=compose.yml:compose.cloudwatch.yml
+   AWS_LOG_GROUP=/turus/production
+   ```
+
+   Then redeploy the same tag. The api's logs now also go to CloudWatch Logs.
+
+2. In CloudWatch, on that log group, create a **metric filter**:
+   - pattern `{ $.alert = "erp_posting" }`;
+   - metric `Turus/ErpPostingAlerts`, value 1.
+3. Create an **alarm** on that metric: Sum ≥ 1 within 5 minutes, sending to an SNS topic that emails the IT team. Treat "missing data" as not breaching.
+4. Also add EC2 alarms that email the same topic:
+   - **StatusCheckFailed**;
+   - **CPUCreditBalance** below 20 (if it fires, the instance is too small);
+   - disk space, using the CloudWatch agent if you want it.
+
+When the email arrives, open **ERP Sync** in the app. It shows the row, its last error, and **Kirim ulang**.
+
+## Everyday commands
+
+```sh
+docker compose ps                        # what runs, and health
+docker compose logs -f --tail 100 api    # api and job logs (JSON)
+docker compose exec db psql -U sortirapp sortirapp
+docker compose restart api
+```

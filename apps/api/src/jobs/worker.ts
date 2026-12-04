@@ -9,7 +9,7 @@ import { erpPrLookup } from '../erp/pr-lookup.js';
 import { erpProductTypes } from '../erp/product-types.js';
 import type { Env } from '../env.js';
 import type { ErpRuntime } from '../routes/erp-accounts.js';
-import type { JobDeps } from './deps.js';
+import { ALERT, type JobDeps } from './deps.js';
 import { runPosting } from './posting.js';
 import { runReadiness } from './readiness.js';
 
@@ -52,7 +52,7 @@ export function startJobs(deps: JobDeps, intervalMs: number) {
           deps.log.info(r, 'jobs pass');
         }
       })
-      .catch((err: unknown) => deps.log.error({ err }, 'jobs pass failed'))
+      .catch((err: unknown) => deps.log.error({ ...ALERT, err }, 'jobs pass failed'))
       .finally(() => {
         if (!stopped) timer = setTimeout(tick, intervalMs);
       });

@@ -352,7 +352,17 @@ describe.skipIf(!url)('ICT-12 jobs', () => {
       erp.state.onComposite = async () => {
         throw new ErpError('Period Closed', 'service', false);
       };
-      expect((await runPosting(deps())).failed).toBe(1);
+      // ICT-17: only lines that need a person carry the alert tag the server alarm matches.
+      const alerts: unknown[] = [];
+      const log = {
+        info: () => {},
+        error: () => {},
+        warn: (obj: { alert?: string }) => {
+          if (obj.alert === 'erp_posting') alerts.push(obj);
+        },
+      } as unknown as JobDeps['log'];
+      expect((await runPosting(deps({ log }))).failed).toBe(1);
+      expect(alerts).toHaveLength(0); // retried by itself: no alert
       let ob = await outboxOf(t.id);
       expect(ob).toMatchObject({ status: 'failed', attempts: 1, lastError: 'Period Closed' });
       expect(ob.nextAttemptAt.getTime()).toBe(clock.getTime() + MIN);
@@ -362,7 +372,10 @@ describe.skipIf(!url)('ICT-12 jobs', () => {
       expect(erp.state.compositeCalls).toBe(1);
 
       later(MIN);
-      expect((await runPosting(deps())).dead).toBe(1);
+      expect((await runPosting(deps({ log }))).dead).toBe(1);
+      expect(alerts).toEqual([
+        expect.objectContaining({ alert: 'erp_posting', status: 'dead', reason: 'Period Closed' }),
+      ]);
       ob = await outboxOf(t.id);
       expect(ob).toMatchObject({ status: 'dead', attempts: 2 });
       expect((await turusOf(t.id)).status).toBe('ready');

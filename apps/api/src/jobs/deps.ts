@@ -58,3 +58,10 @@ export interface JobDeps {
 export function backoffMs(attempts: number): number {
   return Math.min(60_000 * 2 ** Math.max(0, attempts - 1), 3_600_000);
 }
+
+/**
+ * Put on every log line that needs a person to act (ICT-17). On the server a CloudWatch
+ * metric filter matches `{ $.alert = "erp_posting" }` and an alarm sends an email; see
+ * deploy/README.md. Plain retries (status 'failed') are left out: they heal themselves.
+ */
+export const ALERT = { alert: 'erp_posting' } as const;

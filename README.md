@@ -128,6 +128,10 @@ Without Clerk keys every `/api` route answers 503.
 `user.created`, `user.updated`, `user.deleted`; set `CLERK_WEBHOOK_SIGNING_SECRET`). Webhooks
 can't reach a dev PC, so a user is also mirrored on their first `/api/me` call.
 
+## Servers: staging and production (ICT-17)
+
+GitHub Actions builds the images after CI passes on `main`, and each server pulls a tagged image. See [deploy/README.md](deploy/README.md) for server setup, deploy and rollback, backups and alerts.
+
 ## Secrets
 
 `.env` is git-ignored. Never commit real passwords, Clerk keys or `ERP_CRED_MASTER_KEY`.

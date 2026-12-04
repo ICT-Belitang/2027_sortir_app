@@ -48,6 +48,9 @@ jobs:
       - run: pnpm build
       - name: Dependency audit
         run: pnpm audit --audit-level high
+      # ICT-17: the server scripts run on Linux only; check them here.
+      - name: Shell scripts
+        run: shellcheck --severity=warning deploy/*.sh docker/*.sh
 
   # ICT-7 done-when: a fresh clone runs with `docker compose up`.
   # Dev PCs without virtualization can't run Docker, so this job is the check.
@@ -74,7 +77,33 @@ jobs:
       - name: Web serves the app and proxies the API
         run: |
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          curl -fsS http://localhost:8080/config.js | grep -q '__TURUS_CONFIG__'
           curl -fsS http://localhost:8080/health/ready
+      - name: Web writes the runtime Clerk key (ICT-17)
+        run: |
+          web_config() {
+            docker compose run --rm --no-deps -e "CLERK_PUBLISHABLE_KEY=$1" --entrypoint sh web \
+              -c '/docker-entrypoint.d/40-web-config.sh && cat /usr/share/nginx/html/config.js'
+          }
+          web_config pk_test_Y2kuZXhhbXBsZSQ | grep -q 'clerkPublishableKey: "pk_test_Y2kuZXhhbXBsZSQ"'
+          # Anything that is not a publishable key is refused.
+          if web_config 'pk_test_x";alert(1);"'; then
+            echo "web-config accepted a value that is not a publishable key"; exit 1
+          fi
+      - name: Server compose file is valid (deploy/)
+        working-directory: deploy
+        run: |
+          cp .env.example .env
+          sed -i -e 's/^IMAGE_TAG=.*/IMAGE_TAG=sha-0000000/' \
+            -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci0only0password/' \
+            -e 's/^CLERK_PUBLISHABLE_KEY=.*/CLERK_PUBLISHABLE_KEY=pk_test_Y2kuZXhhbXBsZSQ/' .env
+          docker compose config --quiet
+          COMPOSE_FILE=compose.yml:compose.cloudwatch.yml AWS_LOG_GROUP=/turus/ci \
+            docker compose config | grep -q 'driver: awslogs'
+          docker run --rm -v "$PWD/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            -e SITE_DOMAIN=turus.example.com -e ACME_EMAIL=ci@example.com \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          rm .env
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color

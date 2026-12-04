@@ -32,7 +32,7 @@ import {
   type CountedLine,
   type ProductType,
 } from '../turus/weights.js';
-import { backoffMs, type JobDeps } from './deps.js';
+import { ALERT, backoffMs, type JobDeps } from './deps.js';
 import { productTypeOf } from './readiness.js';
 
 const BATCH = 5;
@@ -109,7 +109,7 @@ export async function runPosting(deps: JobDeps) {
         attempts++;
       });
     } catch (err) {
-      log.error({ err, outbox: row.id }, 'PR posting failed unexpectedly');
+      log.error({ ...ALERT, err, outbox: row.id }, 'PR posting failed unexpectedly');
       // Nothing sent yet: try again later. Maybe sent: treat as unknown, to be safe.
       outcome =
         attempts === row.attempts
@@ -307,7 +307,10 @@ async function finish(
         .update(erpOutbox)
         .set({ ...unlock, ...error, status })
         .where(eq(erpOutbox.id, row.id));
-      log.warn({ outbox: row.id, status, reason: outcome.reason }, 'PR posting needs attention');
+      log.warn(
+        { ...ALERT, outbox: row.id, status, reason: outcome.reason },
+        'PR posting needs attention',
+      );
     }
   });
 }
@@ -342,7 +345,8 @@ async function recoverStale(deps: JobDeps) {
     })
     .where(and(stale, isNotNull(erpOutbox.payload)))
     .returning({ id: erpOutbox.id });
-  for (const r of maybeSent) deps.log.warn({ outbox: r.id }, 'stale PR post moved to needs_check');
+  for (const r of maybeSent)
+    deps.log.warn({ ...ALERT, outbox: r.id }, 'stale PR post moved to needs_check');
   return neverSent.length + maybeSent.length;
 }
 

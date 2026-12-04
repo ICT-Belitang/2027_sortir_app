@@ -1,0 +1,22 @@
+# HTTPS in front of the web container (ICT-17). Caddy gets and renews the
+# Let's Encrypt certificate itself; port 80 must be reachable for that.
+{
+	email {$ACME_EMAIL}
+}
+
+{$SITE_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# No includeSubDomains: other berasraja.com hosts are not ours to pin.
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	reverse_proxy web:8080
+
+	log {
+		output stdout
+		format json
+	}
+}

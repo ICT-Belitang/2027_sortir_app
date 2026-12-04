@@ -5,7 +5,11 @@ ARG NODE_VERSION=26
 # Keep in step with "packageManager" in package.json.
 ARG PNPM_VERSION=12.25.1
 
-FROM node:${NODE_VERSION}-alpine AS base
+# Install and build run on the build machine's own platform (no emulation); the final
+# api/web stages only copy files, so one build yields linux/amd64 and linux/arm64 images
+# (ICT-17: production runs on Graviton). Nothing in the api's runtime dependencies is
+# a native module, so the copied node_modules work on either platform.
+FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-alpine AS base
 ARG PNPM_VERSION
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true
 # Node 25+ no longer ships Corepack, so install pnpm with npm.
@@ -42,5 +46,7 @@ CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/server.js"]
 # ---- web: static files behind nginx, /api proxied to the api service ----
 FROM nginx:1.29-alpine AS web
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+# Writes config.js from CLERK_PUBLISHABLE_KEY at start, so one image serves every environment.
+COPY --chmod=755 docker/web-config.sh /docker-entrypoint.d/40-web-config.sh
 COPY --from=build /app/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

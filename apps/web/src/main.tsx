@@ -8,7 +8,18 @@ import './styles.css';
 const root = document.getElementById('root');
 if (!root) throw new Error('#root not found');
 
-const publishableKey = import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined;
+declare global {
+  interface Window {
+    /** Written by the web container at start (docker/web-config.sh); empty in dev. */
+    __TURUS_CONFIG__?: { clerkPublishableKey?: string };
+  }
+}
+
+// Runtime config first, so one image serves staging and production; the build-time
+// value is the fallback for `pnpm dev` and the local compose stack.
+const publishableKey =
+  window.__TURUS_CONFIG__?.clerkPublishableKey ||
+  (import.meta.env.VITE_CLERK_PUBLISHABLE_KEY as string | undefined);
 
 function ClerkWithRouter() {
   const navigate = useNavigate();

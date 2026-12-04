@@ -9,7 +9,7 @@ import { auditLog, erpOutbox, turusDetail, turusHeader } from '../db/schema.js';
 import { ErpAccountMissingError, loginForSite } from '../erp/accounts.js';
 import type { ErpLogin } from '../erp/envelope.js';
 import { centsOf, kgString, toCents } from '../turus/weights.js';
-import type { JobDeps } from './deps.js';
+import { ALERT, type JobDeps } from './deps.js';
 
 const BATCH = 100;
 
@@ -48,7 +48,7 @@ export async function runReadiness(deps: JobDeps) {
         logins.set(siteId, (await loginForSite(db, masterKey, erp.environment, siteId)).login);
       } catch (err) {
         if (!(err instanceof ErpAccountMissingError)) throw err;
-        log.warn({ siteId }, err.message);
+        log.warn({ ...ALERT, siteId }, err.message);
         logins.set(siteId, null);
       }
     }

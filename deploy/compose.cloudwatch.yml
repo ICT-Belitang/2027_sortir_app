@@ -1,0 +1,20 @@
+# Optional override (ICT-17): send the api's logs to CloudWatch Logs, where a metric
+# filter turns `alert: "erp_posting"` lines into an alarm email (README, "Alerts").
+# Enable it in .env:
+#   COMPOSE_FILE=compose.yml:compose.cloudwatch.yml
+#   AWS_LOG_GROUP=/turus/production
+# Needs an instance role that allows logs:CreateLogGroup, CreateLogStream, PutLogEvents.
+# `docker compose logs api` keeps working (Docker's local log cache).
+
+services:
+  api:
+    logging: !override
+      driver: awslogs
+      options:
+        awslogs-region: ${AWS_REGION:-ap-southeast-3}
+        awslogs-group: ${AWS_LOG_GROUP:?set AWS_LOG_GROUP in .env}
+        awslogs-create-group: 'true'
+        awslogs-stream: api
+        # Never block the api when CloudWatch is slow; drop lines instead.
+        mode: non-blocking
+        max-buffer-size: 4m
