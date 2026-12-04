@@ -38,6 +38,8 @@ interface NotaOption {
   truckPlate: string | null;
   nettoKg: string | null;
   weighingDone: boolean;
+  /** The ERP has another nota with this number: not selectable (nota_ambiguous). */
+  duplicate?: boolean;
 }
 interface NotaDetail extends NotaOption {
   supplierName: string | null;
@@ -60,6 +62,8 @@ interface Saved {
 }
 
 const DRAFT_KEY = 'turus-sortir-draft:v1';
+const DUPLICATE_NOTA =
+  'Nomor nota ini dipakai lebih dari satu nota timbang di ERP. Pilih nota lain atau hubungi admin.';
 const kg = (c: Cents) => formatKg(kgString(c));
 const signedKg = (c: Cents) => (c > 0 ? `+${kg(c)}` : kg(c));
 
@@ -214,7 +218,15 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
     () => summarize(grid.lines, notaDetail?.weighingDone ? notaDetail.nettoKg : null, productType),
     [grid.lines, notaDetail, productType],
   );
-  const errors = validate(draft, grid, summary);
+  // A nota number used twice in the ERP can only come from an old draft (the option is
+  // disabled); the server refuses it too.
+  const duplicateNota = (notas.data?.notas ?? []).some(
+    (n) => n.duplicate && n.notaNo === draft.notaNo,
+  );
+  const errors = [
+    ...(duplicateNota ? [{ field: 'nota', message: DUPLICATE_NOTA }] : []),
+    ...validate(draft, grid, summary).filter((e) => !(duplicateNota && e.field === 'nota')),
+  ];
   const errorFor = (field: string) =>
     attempted ? errors.find((e) => e.field === field) : undefined;
 
@@ -254,15 +266,17 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
       setSaveError(
         code === 'nota_taken'
           ? `${(e as Error).message}. Pilih nota lain.`
-          : code === 'no_terminal'
-            ? 'Anda belum memakai terminal. Muat ulang halaman dan pilih terminal.'
-            : `Gagal menyimpan: ${(e as Error).message}${
-                e instanceof ApiRequestError && e.body.fields?.length
-                  ? ` (${e.body.fields.join(', ')})`
-                  : ''
-              }`,
+          : code === 'nota_ambiguous'
+            ? (e as Error).message
+            : code === 'no_terminal'
+              ? 'Anda belum memakai terminal. Muat ulang halaman dan pilih terminal.'
+              : `Gagal menyimpan: ${(e as Error).message}${
+                  e instanceof ApiRequestError && e.body.fields?.length
+                    ? ` (${e.body.fields.join(', ')})`
+                    : ''
+                }`,
       );
-      if (code === 'nota_taken') notas.reload();
+      if (code === 'nota_taken' || code === 'nota_ambiguous') notas.reload();
     } finally {
       setSaving(false);
     }
@@ -375,11 +389,13 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
                     <option value={draft.notaNo}>{draft.notaNo} (tidak tersedia lagi)</option>
                   )}
                   {notaList.map((n) => (
-                    <option key={n.notaId} value={n.notaNo}>
+                    <option key={n.notaId} value={n.notaNo} disabled={n.duplicate}>
                       {n.notaNo} · {n.truckPlate ?? '-'} ·{' '}
-                      {n.weighingDone && n.nettoKg
-                        ? `netto ${formatKg(n.nettoKg)}`
-                        : 'belum selesai timbang'}
+                      {n.duplicate
+                        ? 'nomor ganda di ERP, hubungi admin'
+                        : n.weighingDone && n.nettoKg
+                          ? `netto ${formatKg(n.nettoKg)}`
+                          : 'belum selesai timbang'}
                     </option>
                   ))}
                 </select>

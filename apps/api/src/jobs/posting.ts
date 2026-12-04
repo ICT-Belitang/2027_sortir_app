@@ -169,7 +169,7 @@ async function postOne(
 
   // Never a second PR: if the ERP already has one for this nota, take it.
   if (deps.prLookup) {
-    const existing = await deps.prLookup.findByNota(login, t.notaNo);
+    const existing = await deps.prLookup.findByNota(login, t.notaNo, t.notaId);
     if (existing) return { kind: 'posted', ...existing };
   }
 
@@ -355,6 +355,7 @@ async function resolveNeedsCheck(deps: JobDeps) {
       turusId: erpOutbox.turusId,
       siteId: erpOutbox.siteId,
       notaNo: turusHeader.notaNo,
+      notaId: turusHeader.notaId,
       attempts: erpOutbox.attempts,
     })
     .from(erpOutbox)
@@ -375,7 +376,7 @@ async function resolveNeedsCheck(deps: JobDeps) {
         deps.erp.environment,
         r.siteId,
       );
-      const found = await deps.prLookup!.findByNota(login, r.notaNo);
+      const found = await deps.prLookup!.findByNota(login, r.notaNo, r.notaId);
       if (found) await finish(deps, r, r.attempts, { kind: 'posted', ...found });
       else {
         await deps.db

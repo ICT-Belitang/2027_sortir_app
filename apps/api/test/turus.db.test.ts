@@ -29,8 +29,8 @@ const url = process.env.TEST_DATABASE_URL;
 
 /** A small staging-like ERP for one org. Notas: gross 37,000, tare 11,880 → netto 25,120. */
 function fakeErp(orgId: number, tag: string) {
-  const nota = (n: number, tare: string | null): ErpRow => ({
-    BPR_Timbangan_ID: String(900000 + n),
+  const nota = (n: number, tare: string | null, id = 900000 + n): ErpRow => ({
+    BPR_Timbangan_ID: String(id),
     Value: `N${n}-${tag}`,
     AD_Org_ID: String(orgId),
     C_BPartner_ID: '5001',
@@ -46,6 +46,9 @@ function fakeErp(orgId: number, tag: string) {
     nota(3, null),
     nota(4, '11880'),
     nota(5, '11880'),
+    // The ERP does not keep nota numbers unique (seen on staging 2026-12-04).
+    nota(6, null),
+    nota(6, '11880', 900016),
   ];
   const calls: string[] = [];
   const client: ErpClient = {
@@ -263,7 +266,7 @@ describe.skipIf(!url)('turus API', () => {
   it('master data comes from the ERP with the site account', async () => {
     const notas = await req('GET', '/master/notas', clerk.op);
     expect(notas.statusCode).toBe(200);
-    expect(notas.json().notas).toHaveLength(5);
+    expect(notas.json().notas).toHaveLength(7);
     expect(notas.json().notas[0]).toMatchObject({
       notaNo: erp.notaNo(1),
       grossKg: '37000.00',
@@ -271,7 +274,11 @@ describe.skipIf(!url)('turus API', () => {
       nettoKg: '25120.00',
       weighingDone: true,
     });
-    expect(notas.json().notas[2]).toMatchObject({ weighingDone: false, nettoKg: null });
+    expect(notas.json().notas[2]).toMatchObject({
+      weighingDone: false,
+      nettoKg: null,
+      duplicate: false,
+    });
 
     const detail = await req('GET', `/master/notas/${erp.notaNo(1)}`, clerk.op);
     expect(detail.json()).toMatchObject({ supplierName: 'Supplier Test A', hasActiveTurus: false });
@@ -477,6 +484,29 @@ describe.skipIf(!url)('turus API', () => {
     const unweighed = await req('POST', '/turus', clerk.op, turusBody(3));
     expect(unweighed.statusCode).toBe(201);
     expect(unweighed.json()).toMatchObject({ nettoKg: null, selisihKg: null });
+  });
+
+  it('a nota number held by two ERP notas is shown but refused, never guessed', async () => {
+    const notas = (await req('GET', '/master/notas', clerk.op)).json().notas as {
+      notaId: number;
+      notaNo: string;
+      duplicate: boolean;
+    }[];
+    expect(notas.filter((n) => n.notaNo === erp.notaNo(6))).toEqual([
+      expect.objectContaining({ notaId: 900006, duplicate: true }),
+      expect.objectContaining({ notaId: 900016, duplicate: true }),
+    ]);
+
+    const detail = await req('GET', `/master/notas/${erp.notaNo(6)}`, clerk.op);
+    expect(detail.statusCode).toBe(409);
+    expect(detail.json().code).toBe('nota_ambiguous');
+
+    const saved = await req('POST', '/turus', clerk.op, turusBody(6));
+    expect(saved.statusCode).toBe(409);
+    expect(saved.json()).toMatchObject({
+      code: 'nota_ambiguous',
+      error: expect.stringContaining(erp.notaNo(6)),
+    });
   });
 
   it('cancel frees the nota; a cancelled turus cannot be cancelled again', async () => {

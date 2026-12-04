@@ -21,6 +21,25 @@ const ProductParams = z.object({ productId: z.coerce.number().int().positive() }
 
 const kg = (v: number | null) => (v === null ? null : kgString(toCents(v)));
 
+/**
+ * The ERP should keep nota numbers unique but does not enforce it. The turus, the PR
+ * lookup and the readiness check all find a nota by number, so a number held by two
+ * notas is refused instead of guessing which one the operator meant.
+ */
+export const notaAmbiguous = (notaNo: string) =>
+  new HttpError(
+    409,
+    'nota_ambiguous',
+    `Nomor nota ${notaNo} dipakai lebih dari satu nota timbang di ERP. Hubungi admin untuk memperbaikinya.`,
+  );
+
+export const duplicateNotaNos = (notas: { notaNo: string }[]) => {
+  const seen = new Set<string>();
+  const dup = new Set<string>();
+  for (const n of notas) (seen.has(n.notaNo) ? dup : seen).add(n.notaNo);
+  return dup;
+};
+
 export const masterRoutes: FastifyPluginAsync<{
   db: Db;
   siteErp: SiteErp;
@@ -57,6 +76,7 @@ export const masterRoutes: FastifyPluginAsync<{
   app.get('/api/v1/master/notas', async (req) => {
     const site = requireSite(await caller(req));
     const notas = await siteErp.notas(site.id);
+    const duplicates = duplicateNotaNos(notas);
     // ICT-23: a nota with an active turus can't be picked again.
     const taken = await takenNotaIds(
       site.id,
@@ -75,6 +95,8 @@ export const masterRoutes: FastifyPluginAsync<{
           tareKg: kg(n.tareKg),
           nettoKg: kg(n.nettoKg),
           weighingDone: n.weighingDone,
+          // Shown but not selectable on the screen (see notaAmbiguous).
+          duplicate: duplicates.has(n.notaNo),
         })),
     };
   });
@@ -86,13 +108,19 @@ export const masterRoutes: FastifyPluginAsync<{
     tag,
     minRole: 'operator',
     params: NotaParams,
-    responses: { 404: 'Nota tidak ditemukan di site ini', ...responses },
+    responses: {
+      404: 'Nota tidak ditemukan di site ini',
+      409: 'Nomor nota dipakai lebih dari satu nota di ERP (nota_ambiguous)',
+      ...responses,
+    },
   });
   app.get('/api/v1/master/notas/:notaNo', async (req) => {
     const { notaNo } = parse(NotaParams, req.params);
     const site = requireSite(await caller(req));
     // The ERP looks notas up by number only: check it belongs to this site.
-    const own = (await siteErp.notas(site.id)).find((n) => n.notaNo === notaNo);
+    const same = (await siteErp.notas(site.id)).filter((n) => n.notaNo === notaNo);
+    if (same.length > 1) throw notaAmbiguous(notaNo);
+    const [own] = same;
     const info =
       own &&
       (await siteErp.notaInfo(site.id, notaNo)).find((i) => i.timbanganId === own.timbanganId);

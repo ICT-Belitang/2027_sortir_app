@@ -30,7 +30,7 @@ import {
   type CountedLine,
 } from '../turus/weights.js';
 import { requireSite, type Caller, type CallerResolver } from './context.js';
-import { TRUCK_TYPES } from './master.js';
+import { notaAmbiguous, TRUCK_TYPES } from './master.js';
 
 const id = z.number().int().positive();
 /** Kg per sack: > 0, at most 2 decimals, at most 1,000 kg. */
@@ -165,7 +165,7 @@ export const turusRoutes: FastifyPluginAsync<{
     responses: {
       201: 'Turus tersimpan',
       404: 'Nota tidak ditemukan di site ini',
-      409: 'Nota sudah disortir, atau Anda belum memakai terminal',
+      409: 'Nota sudah disortir, nomor nota ganda di ERP, atau belum memakai terminal',
       422: 'Baris PR akan 0 kg atau kurang, atau gudang/grade tidak valid',
       502: 'ERP error',
       503: 'Akun ERP site belum diatur',
@@ -180,7 +180,9 @@ export const turusRoutes: FastifyPluginAsync<{
     }
 
     // The nota must be a BELI nota of this site, not taken yet.
-    const nota = (await siteErp.notas(site.id)).find((n) => n.notaNo === body.notaNo);
+    const same = (await siteErp.notas(site.id)).filter((n) => n.notaNo === body.notaNo);
+    if (same.length > 1) throw notaAmbiguous(body.notaNo);
+    const [nota] = same;
     if (!nota) {
       throw new HttpError(404, 'nota_not_found', `Nota ${body.notaNo} tidak ditemukan di site ini`);
     }

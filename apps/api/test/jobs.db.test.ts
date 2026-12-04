@@ -34,6 +34,8 @@ const MIN = 60_000;
 /** getTimbangan answers from `weighings`; composite runs `onComposite` and counts calls. */
 function fakeErp() {
   const weighings = new Map<string, { gross: number; tare: number | null }>();
+  /** Nota numbers the ERP holds twice: getTimbangan answers two rows. */
+  const duplicated = new Set<string>();
   const state = {
     compositeCalls: 0,
     onComposite: async (): Promise<CompositeStep[]> => {
@@ -56,14 +58,14 @@ function fakeErp() {
         TimbangIsi: String(w.gross),
         TimbangKosong: w.tare === null ? null : String(w.tare),
       };
-      return [row];
+      return duplicated.has(notaNo) ? [row, { ...row, TimbangKosong: '100' }] : [row];
     },
     async composite() {
       state.compositeCalls++;
       return state.onComposite();
     },
   };
-  return { client, weighings, state };
+  return { client, weighings, duplicated, state };
 }
 
 /** Lets a test hold a PR post "in flight" and release it later. */
@@ -270,6 +272,21 @@ describe.skipIf(!url)('ICT-12 jobs', () => {
         .update(turusHeader)
         .set({ status: 'cancelled', cancelledAt: clock })
         .where(inArray(turusHeader.id, [t.id, notWeighed.id]));
+    });
+
+    it('a nota number held twice in the ERP: waits instead of taking a netto', async () => {
+      const t = await makeTurus({ ready: false });
+      erp.weighings.set(t.notaNo, { gross: 2000, tare: 200 });
+      erp.duplicated.add(t.notaNo);
+      const r = await runReadiness(deps());
+      expect(r).toMatchObject({ ambiguous: 1, ready: 0 });
+      expect(await turusOf(t.id)).toMatchObject({ status: 'waiting', nettoKg: null });
+      expect(await outboxOf(t.id)).toBeUndefined();
+      erp.duplicated.delete(t.notaNo);
+      await db
+        .update(turusHeader)
+        .set({ status: 'cancelled', cancelledAt: clock })
+        .where(eq(turusHeader.id, t.id));
     });
 
     it('skips a site without an ERP account', async () => {

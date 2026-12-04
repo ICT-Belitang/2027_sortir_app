@@ -264,6 +264,13 @@ fieldset.card > legend {
   font-weight: 600;
 }
 
+/* "hitung lebih/kurang dari netto" under the selisih value. */
+.totals dd .hint {
+  display: block;
+  margin: 0;
+  font-weight: 400;
+}
+
 .totals .over {
   color: var(--color-warning);
 }

@@ -16,7 +16,7 @@ const BATCH = 100;
 export async function runReadiness(deps: JobDeps) {
   const { db, erp, log } = deps;
   const now = deps.now ?? (() => new Date());
-  const result = { checked: 0, ready: 0, notWeighed: 0, skipped: 0 };
+  const result = { checked: 0, ready: 0, notWeighed: 0, skipped: 0, ambiguous: 0 };
   if (!erp.services || !erp.masterKey) return result;
   const services = erp.services;
   const masterKey = erp.masterKey;
@@ -63,9 +63,17 @@ export async function runReadiness(deps: JobDeps) {
         result.skipped++;
         continue;
       }
-      const status = (await services.getTimbangan(login, t.notaNo)).find(
+      // getTimbangan has no BPR_Timbangan_ID: with two notas of one number we cannot tell
+      // whose netto it is, so the turus waits (an admin fixes the number in the ERP).
+      const matches = (await services.getTimbangan(login, t.notaNo)).filter(
         (s) => s.notaNo === t.notaNo,
       );
+      if (matches.length > 1) {
+        result.ambiguous++;
+        log.warn({ turus: t.code, notaNo: t.notaNo }, 'nota number is not unique in the ERP');
+        continue;
+      }
+      const [status] = matches;
       if (!status?.weighingDone || status.nettoKg === null) {
         result.notWeighed++;
         continue;

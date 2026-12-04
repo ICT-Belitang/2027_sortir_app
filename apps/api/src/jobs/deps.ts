@@ -22,10 +22,14 @@ export interface ProductTypeSource {
 }
 
 export interface PrLookup {
-  /** The PR already made for a nota (by nota number), or null; throws if it cannot tell. */
+  /**
+   * The PR already made for a nota, or null; throws if it cannot tell. The ERP searches
+   * by nota number, which is not always unique, so the stored BPR_Timbangan_ID picks the row.
+   */
   findByNota(
     login: ErpLogin,
     notaNo: string,
+    notaId: number,
   ): Promise<{ prNo: string; prId: number | null } | null>;
 }
 
