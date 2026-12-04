@@ -34,6 +34,11 @@ RUN pnpm --filter @turus/api deploy --prod --legacy /out
 
 FROM node:${NODE_VERSION}-alpine AS api
 ENV NODE_ENV=production
+# ICT-18: take Alpine security fixes released after the base image, and drop npm/yarn:
+# the api never runs them, and their bundled packages are a common source of CVEs.
+RUN apk upgrade --no-cache \
+  && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx \
+    /opt/yarn* /usr/local/bin/yarn /usr/local/bin/yarnpkg
 WORKDIR /app
 COPY --from=api-deploy --chown=node:node /out ./
 USER node
@@ -45,6 +50,8 @@ CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/server.js"]
 
 # ---- web: static files behind nginx, /api proxied to the api service ----
 FROM nginx:1.29-alpine AS web
+# ICT-18: take Alpine security fixes released after the base image.
+RUN apk upgrade --no-cache
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 # Writes config.js from CLERK_PUBLISHABLE_KEY at start, so one image serves every environment.
 COPY --chmod=755 docker/web-config.sh /docker-entrypoint.d/40-web-config.sh

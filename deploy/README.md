@@ -28,6 +28,10 @@ Images are built by GitHub Actions (`.github/workflows/images.yml`) after CI pas
 
 Nothing is built on the server, so what passed UAT on staging is exactly what runs in production.
 
+Trivy scans each new build for both platforms, and only a build that passes gets the `main` tag. Deploy only a tag from an Images run whose **release** job is green: a red scan means the image has a known HIGH or CRITICAL vulnerability with a fix available.
+
+The `main` images are rescanned every Monday. When that run turns red, a fix has been published: merge the Dependabot PR or push any commit to `main`, then deploy the new tag.
+
 The api applies database migrations each time it starts.
 
 ## One-time server setup
@@ -177,6 +181,13 @@ Two WARN lines are known and accepted:
 
 - `style-src 'unsafe-inline'` in the CSP: Clerk styles its forms at runtime and needs it;
 - the CSP allowing `*.protect.clerk.com`: Clerk's bot protection.
+
+After the scan, also check:
+
+- [SSL Labs](https://www.ssllabs.com/ssltest/): aim for grade A;
+- [Mozilla Observatory](https://developer.mozilla.org/en-US/observatory): aim for grade A or better.
+
+Both are free websites; enter the server's address.
 
 ## Everyday commands
 

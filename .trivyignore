@@ -1,0 +1,7 @@
+# Vulnerabilities Trivy may report that we accept for now (ICT-18).
+# One ID per line, with a comment line above it: why it does not apply, who decided,
+# and when to look again. Keep this list short; updating the base image is the normal fix.
+#
+# Example:
+# # Only in a tool the image never runs. Decided 2026-12-04, recheck 2027-03.
+# CVE-2099-0001

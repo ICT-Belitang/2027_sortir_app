@@ -3,8 +3,11 @@ name: Images
 # ICT-17: build the api and web images once per green commit on main and push them to
 # GitHub Container Registry. Servers pull them (deploy/deploy.sh); nothing is built on
 # a server, so staging and production run the very same image.
+# ICT-18: Trivy scans every new image (both platforms) before it gets the `main` tag,
+# and rescans the `main` images weekly for vulnerabilities published since.
 #
-# Tags: sha-<7-char commit>  (what deploy.sh takes)  and  main (newest green build).
+# Tags: sha-<7-char commit>  (what deploy.sh takes; deploy only tags from a green run)
+#       main                 (newest build that passed the scan)
 
 on:
   workflow_run:
@@ -12,29 +15,34 @@ on:
     types: [completed]
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 2 * * 1' # Monday 09:00 WIB, after the weekly CI run
 
 permissions:
   contents: read
   packages: write
 
 concurrency:
-  group: images-${{ github.event.workflow_run.head_sha || github.sha }}
+  group: images-${{ github.event.workflow_run.head_sha || github.sha }}-${{ github.event_name }}
   cancel-in-progress: false
+
+env:
+  SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+  TRIVY_IMAGE: aquasec/trivy:0.58.1
 
 jobs:
   build:
     # Only after CI passed for a push to main (not for pull requests), or by hand.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       matrix:
         target: [api, web]
-    env:
-      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -47,8 +55,8 @@ jobs:
           echo "image=ghcr.io/$owner/turus-${{ matrix.target }}" >> "$GITHUB_OUTPUT"
           echo "short=${SHA::7}" >> "$GITHUB_OUTPUT"
 
-      # The Dockerfile builds on the runner's own platform and only copies files into
-      # the arm64 image, so QEMU is needed just for the final COPY layers.
+      # The Dockerfile builds on the runner's own platform; for arm64 QEMU only runs
+      # the final stages (file copies and `apk upgrade`).
       - uses: docker/setup-qemu-action@v3
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
@@ -63,17 +71,81 @@ jobs:
           target: ${{ matrix.target }}
           # arm64 for Graviton (t4g); amd64 so the same tag also runs on t3/t3a.
           platforms: linux/arm64,linux/amd64
+          # Always start from the newest base image, so OS fixes land in every build.
+          pull: true
           push: true
-          tags: |
-            ${{ steps.name.outputs.image }}:sha-${{ steps.name.outputs.short }}
-            ${{ steps.name.outputs.image }}:main
+          tags: ${{ steps.name.outputs.image }}:sha-${{ steps.name.outputs.short }}
           labels: |
             org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
             org.opencontainers.image.revision=${{ env.SHA }}
           cache-from: type=gha,scope=${{ matrix.target }}
           cache-to: type=gha,mode=max,scope=${{ matrix.target }}
 
+  scan:
+    # New images after a build; the current `main` images on the weekly schedule.
+    needs: build
+    if: >-
+      always() &&
+      (needs.build.result == 'success' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [api, web]
+        platform: [linux/arm64, linux/amd64]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.SHA }}
+          sparse-checkout: .trivyignore
+          sparse-checkout-cone-mode: false
+
+      - name: Image to scan
+        id: ref
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          if [ "${{ github.event_name }}" = schedule ]; then tag=main; else tag="sha-${SHA::7}"; fi
+          echo "image=ghcr.io/$owner/turus-${{ matrix.target }}:$tag" >> "$GITHUB_OUTPUT"
+
+      # Fails on HIGH or CRITICAL findings that have a fix available: those can be
+      # solved by updating. Accepted exceptions go in .trivyignore with a reason.
+      - name: Trivy (${{ matrix.platform }})
+        env:
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          docker run --rm -e TRIVY_USERNAME -e TRIVY_PASSWORD \
+            -v "$PWD/.trivyignore:/.trivyignore:ro" "$TRIVY_IMAGE" image \
+            --platform "${{ matrix.platform }}" \
+            --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+            --ignorefile /.trivyignore --exit-code 1 --no-progress \
+            "${{ steps.ref.outputs.image }}"
+
+  release:
+    # Only a fully scanned build becomes `main`.
+    needs: [build, scan]
+    if: needs.build.result == 'success' && needs.scan.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Tag main
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          for t in api web; do
+            image="ghcr.io/$owner/turus-$t"
+            docker buildx imagetools create --tag "$image:main" "$image:sha-${SHA::7}"
+          done
       - name: Summary
         run: |
-          echo "Pushed \`${{ steps.name.outputs.image }}:sha-${{ steps.name.outputs.short }}\`" >> "$GITHUB_STEP_SUMMARY"
-          echo "Deploy with: \`./deploy.sh sha-${{ steps.name.outputs.short }}\`" >> "$GITHUB_STEP_SUMMARY"
+          {
+            echo "Built and scanned \`sha-${SHA::7}\` (api, web; arm64 and amd64)."
+            echo
+            echo "Deploy with: \`./deploy.sh sha-${SHA::7}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

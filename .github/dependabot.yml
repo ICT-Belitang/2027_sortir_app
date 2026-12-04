@@ -1,0 +1,48 @@
+# ICT-18: weekly update PRs. CI runs on each one; merge when green.
+# Minor and patch updates come as one PR per ecosystem, so there are few to review.
+# Majors come one by one: read the changelog first.
+# Security updates (Settings > Code security > Dependabot security updates) open
+# their own PRs as soon as an advisory appears, outside this schedule.
+version: 2
+
+updates:
+  # pnpm workspace: the root package.json and both apps, one lockfile.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: Asia/Jakarta
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: Asia/Jakarta
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
+
+  # Base images in the Dockerfile. In practice this watches nginx: node's tag comes
+  # from ARG NODE_VERSION (26 = newest 26.x, pulled fresh on every image build), and a
+  # Node major is changed by hand together with .nvmrc and package.json "engines".
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: Asia/Jakarta
+    commit-message:
+      prefix: docker
