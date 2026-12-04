@@ -29,6 +29,22 @@ const EnvSchema = z.object({
     z.url({ protocol: /^https$/ }).optional(),
   ),
   ERP_TIMEOUT_MS: z.coerce.number().int().positive().default(20_000),
+  /** ERP ids on every PR (legacy hard-coded these). Check them per environment. */
+  ERP_PR_USER_ID: z.coerce.number().int().positive().default(1000006),
+  ERP_PR_DOCTYPE_ID: z.coerce.number().int().positive().default(1000088),
+  ERP_PR_PRICELIST_ID: z.coerce.number().int().positive().default(1000005),
+
+  // Background jobs (ICT-12): readiness check and PR posting. Off unless enabled, so a
+  // dev server never posts PRs by surprise.
+  JOBS_ENABLED: z
+    .enum(['true', 'false', '1', '0', ''])
+    .default('false')
+    .transform((v) => v === 'true' || v === '1'),
+  JOBS_INTERVAL_MS: z.coerce.number().int().min(1000).default(15_000),
+  /** Clear ERP refusals are retried this many times, then the row is dead. */
+  OUTBOX_MAX_ATTEMPTS: z.coerce.number().int().min(1).default(5),
+  /** A row 'processing' longer than this was cut off mid-post: it goes to needs_check. */
+  OUTBOX_STALE_AFTER_MS: z.coerce.number().int().min(60_000).default(300_000),
   /**
    * Encrypts the per-site ERP passwords in erp_accounts (ICT-24): 32 random bytes,
    * base64. Only in the server's .env, never in git or the database. Without it the

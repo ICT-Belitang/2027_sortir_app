@@ -12,6 +12,14 @@ const optText = z
   .string()
   .nullable()
   .transform((s) => (s && s.trim() !== '' ? s.trim() : null));
+/** An id column the ERP may leave out, send empty, or 0: null then. */
+const optId = z
+  .string()
+  .nullish()
+  .transform((s) => {
+    const n = Number(s?.trim() || NaN);
+    return Number.isInteger(n) && n > 0 ? n : null;
+  });
 /** Weight in kg; empty, missing or non-numeric becomes null (weighing not done). */
 const optKg = z
   .string()
@@ -106,6 +114,25 @@ const productSchema = z
   .looseObject({ M_Product_ID: id, Name: text, Value: optText })
   .transform((r) => ({ productId: r.M_Product_ID, name: r.Name, code: r.Value }));
 
+/** getProducts: one product with its category (getProductHasRltd has no category). */
+const productDetailSchema = z
+  .looseObject({ M_Product_ID: id, Name: text, Value: optText, M_Product_Category_ID: optId })
+  .transform((r) => ({
+    productId: r.M_Product_ID,
+    name: r.Name,
+    code: r.Value,
+    categoryId: r.M_Product_Category_ID,
+  }));
+
+const productCategorySchema = z
+  .looseObject({ M_Product_Category_ID: id, Name: text, Value: optText })
+  .transform((r) => ({ categoryId: r.M_Product_Category_ID, name: r.Name, code: r.Value }));
+
+/** getPRNumber: the PR (M_Requisition) made for a nota timbang. */
+const prNumberSchema = z
+  .looseObject({ DocumentNo: text, M_Requisition_ID: optId })
+  .transform((r) => ({ prNo: r.DocumentNo, prId: r.M_Requisition_ID }));
+
 const relatedProductSchema = z
   .looseObject({ RelatedProduct_ID: id, M_Product_ID: id, Name: text, Value: optText })
   .transform((r) => ({
@@ -122,6 +149,9 @@ export type Warehouse = z.output<typeof warehouseSchema>;
 export type Vendor = z.output<typeof vendorSchema>;
 export type Product = z.output<typeof productSchema>;
 export type RelatedProduct = z.output<typeof relatedProductSchema>;
+export type ProductDetail = z.output<typeof productDetailSchema>;
+export type PrNumber = z.output<typeof prNumberSchema>;
+export type ProductCategory = z.output<typeof productCategorySchema>;
 
 function mapper<S extends z.ZodType>(schema: S, service: string) {
   return (rows: ErpRow[]): z.output<S>[] =>
@@ -145,4 +175,7 @@ export const toNotaStatus = mapper(notaStatusSchema, 'getTimbangan');
 export const toWarehouses = mapper(warehouseSchema, 'getWarehouses');
 export const toVendors = mapper(vendorSchema, 'getVendors');
 export const toProducts = mapper(productSchema, 'getProductHasRltd');
+export const toProductDetails = mapper(productDetailSchema, 'getProducts');
+export const toPrNumbers = mapper(prNumberSchema, 'getPRNumber');
+export const toProductCategories = mapper(productCategorySchema, 'getProductCategory');
 export const toRelatedProducts = mapper(relatedProductSchema, 'getRelatedProduct');

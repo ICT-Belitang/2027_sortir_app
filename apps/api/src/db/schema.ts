@@ -73,11 +73,21 @@ export const turusStatus = pgEnum('turus_status', ['waiting', 'ready', 'posted',
 /** Decides the selisih rule (ICT-12). Set by the readiness job from the ERP product category. */
 export const productType = pgEnum('product_type', ['gabah', 'non_gabah']);
 
+/**
+ * pending      waiting to be posted (also: waiting for an ERP account or product category)
+ * processing   claimed by the worker; the request may be on its way to the ERP
+ * posted       PR created (pr_no set)
+ * failed       the ERP refused it clearly; retried with backoff
+ * needs_check  outcome unknown (timeout, crash mid-post): never resent automatically,
+ *              an admin checks iDempiere first (ICT-12 decision 2026-12-03)
+ * dead         gave up (too many attempts, or a PR line would be <= 0 kg)
+ */
 export const outboxStatus = pgEnum('outbox_status', [
   'pending',
   'processing',
   'posted',
   'failed',
+  'needs_check',
   'dead',
 ]);
 

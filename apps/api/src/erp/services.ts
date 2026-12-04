@@ -9,6 +9,9 @@ import {
   toNotaInfo,
   toNotas,
   toNotaStatus,
+  toPrNumbers,
+  toProductCategories,
+  toProductDetails,
   toProducts,
   toRelatedProducts,
   toVendors,
@@ -67,6 +70,16 @@ export function erpServices(client: ErpClient) {
     getProductHasRltd: async (login: ErpLogin) =>
       toProducts(await client.query(login, 'getProductHasRltd')),
 
+    /** One product (any, not only parents) with its M_Product_Category_ID. */
+    getProduct: async (login: ErpLogin, productId: number) =>
+      toProductDetails(await client.query(login, 'getProducts', { M_Product_ID: productId })),
+
+    /** One product category (name decides GABAH or not), by M_Product_Category_ID. */
+    getProductCategory: async (login: ErpLogin, categoryId: number) =>
+      toProductCategories(
+        await client.query(login, 'getProductCategory', { M_Product_Category_ID: categoryId }),
+      ),
+
     /** Related products (grades), for one parent or all of them. */
     getRelatedProduct: async (login: ErpLogin, productId?: number) =>
       toRelatedProducts(
@@ -74,6 +87,10 @@ export function erpServices(client: ErpClient) {
       ),
 
     getVendors: async (login: ErpLogin) => toVendors(await client.query(login, 'getVendors')),
+
+    /** The PR already made for a nota (BPR_Timbangan_ID); empty when there is none. */
+    getPrNumber: async (login: ErpLogin, timbanganId: number) =>
+      toPrNumbers(await client.query(login, 'getPRNumber', { BPR_Timbangan_ID: timbanganId })),
 
     /** Creates and completes one PR in a single composite call. Never retried. */
     createPrBahanBaku: async (login: ErpLogin, pr: PrInput) => {

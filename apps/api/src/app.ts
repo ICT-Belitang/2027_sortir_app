@@ -9,6 +9,7 @@ import { erpServices } from './erp/services.js';
 import { codeForStatus, HttpError, sendError } from './http/errors.js';
 import { createApiDocs } from './http/openapi.js';
 import { apiRoutes } from './routes/api.js';
+import type { ErpRuntime } from './routes/erp-accounts.js';
 import { clerkWebhookRoutes } from './routes/clerk-webhook.js';
 import { healthRoutes } from './routes/health.js';
 
@@ -73,5 +74,13 @@ export async function buildApp({ env, pool, db, ...deps }: AppDeps) {
   await app.register(apiRoutes, { db, auth, erp, docs });
   // Public: describes the API, holds no data. Built once all routes have added themselves.
   app.get('/api/v1/openapi.json', async () => docs.document());
+  // The background jobs (server.ts) use the same ERP client and key.
+  app.decorate('erpRuntime', erp);
   return app;
+}
+
+declare module 'fastify' {
+  interface FastifyInstance {
+    erpRuntime: ErpRuntime;
+  }
 }
