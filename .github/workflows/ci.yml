@@ -65,8 +65,12 @@ jobs:
       - name: API is ready and migrated
         run: |
           curl -fsS http://localhost:3000/health/ready
-          docker compose exec -T db psql -U sortirapp -d sortirapp -tAc \
-            "select count(*) from drizzle.__drizzle_migrations" | grep -qx 3
+          # Every migration in the journal must be applied.
+          expected=$(jq '.entries | length' apps/api/drizzle/meta/_journal.json)
+          applied=$(docker compose exec -T db psql -U sortirapp -d sortirapp -tAc \
+            "select count(*) from drizzle.__drizzle_migrations")
+          echo "migrations applied: $applied, expected: $expected"
+          test "$applied" = "$expected"
       - name: Web serves the app and proxies the API
         run: |
           curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
