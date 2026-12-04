@@ -49,7 +49,7 @@ HEALTHCHECK --interval=10s --timeout=3s --retries=5 \
 CMD ["sh", "-c", "node dist/db/migrate.js && exec node dist/server.js"]
 
 # ---- web: static files behind nginx, /api proxied to the api service ----
-FROM nginx:1.29-alpine AS web
+FROM nginx:1.31-alpine AS web
 # ICT-18: take Alpine security fixes released after the base image.
 RUN apk upgrade --no-cache
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
