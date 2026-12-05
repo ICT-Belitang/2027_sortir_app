@@ -2,14 +2,18 @@
 
 Staging and production run the same files from this folder. Only `deploy/.env` differs.
 
-|                      | Staging                                                        | Production                                   |
-| -------------------- | -------------------------------------------------------------- | -------------------------------------------- |
-| EC2 (ap-southeast-3) | t4g.small, 30 GB gp3                                           | t4g.medium, 40 GB gp3                        |
-| ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production` |
-| Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)             |
-| Backups              | on the server                                                  | on the server and in S3                      |
+|                      | Staging                                                        | Production                                            |
+| -------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
+| EC2 (ap-southeast-3) | t4g.small (2 vCPU, 2 GB, arm64), 20 GB gp3, encrypted          | c5.large (2 vCPU, 4 GB, x86_64), 30 GB gp3, encrypted |
+| ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production`          |
+| Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)                      |
+| Backups              | on the server                                                  | on the server and in S3, plus EBS snapshots           |
 
-If Jakarta has no t4g, use t3a.small / t3a.medium. The images are built for both arm64 and amd64.
+Why these sizes:
+
+- **Production is c5.large** so it uses the c5 EC2 Instance Savings Plan in Jakarta (until Aug 2029), which has nothing else to cover once AppServer is downsized. See [appserver-migration.md](appserver-migration.md). It is not burstable, so it never runs out of CPU credits on a busy intake day.
+- **Staging is t4g.small**, the cheapest size that runs the whole stack. Stop it outside UAT if you want to save more; the Elastic IP keeps its address.
+- The images are built for both arm64 and amd64, so staging (arm64) and production (x86_64) run the same tag. If you want staging on the same architecture as production, use t3.small instead.
 
 ## What runs
 
@@ -36,7 +40,7 @@ The api applies database migrations each time it starts.
 
 ## One-time server setup
 
-1. **Instance.** Launch the instance with Ubuntu 24.04 LTS (arm64 for t4g). Attach an Elastic IP.
+1. **Instance.** Launch the instance with Ubuntu 24.04 LTS (arm64 for t4g, x86_64 for c5). Attach an Elastic IP.
 2. **Security group.** Open these only:
    - 80 and 443 to everyone (Caddy needs 80 for the certificate).
    - SSH 22 only from the office IP. Better: no SSH, and use Session Manager instead.
@@ -162,7 +166,7 @@ Ordinary retries are not tagged. To get an email for these:
 3. Create an **alarm** on that metric: Sum ≥ 1 within 5 minutes, sending to an SNS topic that emails the IT team. Treat "missing data" as not breaching.
 4. Also add EC2 alarms that email the same topic:
    - **StatusCheckFailed**;
-   - **CPUCreditBalance** below 20 (if it fires, the instance is too small);
+   - **CPUCreditBalance** below 20 (t4g staging only; if it fires, the instance is too small);
    - disk space, using the CloudWatch agent if you want it.
 
 When the email arrives, open **ERP Sync** in the app. It shows the row, its last error, and **Kirim ulang**.
