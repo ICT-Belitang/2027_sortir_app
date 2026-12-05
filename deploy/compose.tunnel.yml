@@ -1,0 +1,30 @@
+# Optional override (ICT-17): serve the site through a Cloudflare Tunnel instead of
+# Caddy. cloudflared connects out to Cloudflare, so the server needs no inbound ports,
+# no Elastic IP and no A record; Cloudflare handles HTTPS. Used for staging
+# (turus-staging.berasraja.my.id). Enable it in .env:
+#   COMPOSE_FILE=compose.yml:compose.tunnel.yml
+#   TUNNEL_TOKEN=<token from Zero Trust > Networks > Tunnels>
+# The tunnel's public hostname must point at http://web:8080 (README, "Cloudflare Tunnel").
+
+services:
+  cloudflared:
+    # Multi-arch (amd64, arm64). Cloudflare supports a release for one year:
+    # merge Dependabot's PRs for it.
+    image: cloudflare/cloudflared:2026.12.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?set TUNNEL_TOKEN in .env}
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '5'
+
+  # Caddy is not started in this mode (it only starts with --profile caddy), so ports
+  # 80 and 443 stay closed.
+  caddy:
+    profiles: [caddy]

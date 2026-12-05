@@ -8,11 +8,12 @@ Staging and production run the same files from this folder. Only `deploy/.env` d
 | ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production`          |
 | Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)                      |
 | Backups              | on the server                                                  | on the server and in S3, plus EBS snapshots           |
+| Reached through      | Cloudflare Tunnel, `turus-staging.berasraja.my.id`             | Caddy on an Elastic IP                                |
 
 Why these sizes:
 
 - **Production is c5.large** so it uses the c5 EC2 Instance Savings Plan in Jakarta (until Aug 2029), which has nothing else to cover once AppServer is downsized. See [appserver-migration.md](appserver-migration.md). It is not burstable, so it never runs out of CPU credits on a busy intake day.
-- **Staging is t4g.small**, the cheapest size that runs the whole stack. Stop it outside UAT if you want to save more; the Elastic IP keeps its address.
+- **Staging is t4g.small**, the cheapest size that runs the whole stack. Stop it outside UAT if you want to save more; the tunnel reconnects when it starts, whatever its new IP.
 - The images are built for both arm64 and amd64, so staging (arm64) and production (x86_64) run the same tag. If you want staging on the same architecture as production, use t3.small instead.
 
 ## What runs
@@ -24,6 +25,13 @@ internet ──443──> caddy ──> web (nginx: app files, /api) ──> api
 ```
 
 Only Caddy opens ports (80 and 443). The database is not reachable from outside.
+
+Staging replaces Caddy with a Cloudflare Tunnel and opens no ports at all:
+
+```
+internet ──443──> Cloudflare ══tunnel══> cloudflared ──> web ──> api ──> db
+                  HTTPS          (outbound from the server)
+```
 
 Images are built by GitHub Actions (`.github/workflows/images.yml`) after CI passes on `main`:
 
@@ -39,6 +47,8 @@ The `main` images are rescanned every Monday. When that run turns red, a fix has
 The api applies database migrations each time it starts.
 
 ## One-time server setup
+
+Staging uses the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, open no inbound ports and add no A record. Do [Cloudflare Tunnel](#cloudflare-tunnel-staging) instead.
 
 1. **Instance.** Launch the instance with Ubuntu 24.04 LTS (arm64 for t4g, x86_64 for c5). Attach an Elastic IP.
 2. **Security group.** Open these only:
@@ -96,6 +106,33 @@ The api applies database migrations each time it starts.
     - in the Clerk Dashboard, add the webhook `https://<SITE_DOMAIN>/api/webhooks/clerk` (events user.created, user.updated, user.deleted) and put its signing secret in `.env`. Then run `./deploy.sh <same tag>` so the api picks it up.
 11. **Jobs.** Turn on `JOBS_ENABLED=true` only on the one server that should post PRs for that ERP environment, then redeploy the same tag.
 12. **Backups.** Set up backups and alerts (below), then run `./restore-test.sh` once.
+
+## Cloudflare Tunnel (staging)
+
+`compose.tunnel.yml` adds a `cloudflared` container and leaves Caddy stopped. cloudflared connects out to Cloudflare, and Cloudflare sends `turus-staging.berasraja.my.id` through that connection to `web`. The server needs no inbound ports, no Elastic IP and no A record, and its IP may change at every start.
+
+**In Cloudflare** (zone `berasraja.my.id`, done once):
+
+1. **Zero Trust → Networks → Tunnels:** a tunnel per server (`turus-staging`). The token is in the tunnel's install command, after `--token`. Keep it in the password manager; it is the only thing a stranger needs to serve their own site under your hostname.
+2. **Public hostname** (also called a published application route) on that tunnel: `turus-staging.berasraja.my.id` → `http://web:8080`. Cloudflare adds the CNAME itself. Use one subdomain level only: the free certificate covers `*.berasraja.my.id`, not `*.*.berasraja.my.id`.
+3. **SSL/TLS → Edge Certificates:** Always Use HTTPS on, Minimum TLS 1.2, HSTS on with max-age 12 months and no includeSubDomains. This replaces Caddy's HSTS header.
+4. No Cloudflare Access: staging is public, and the Clerk development instance is **Invite-only**, so only invited users can sign in.
+
+**On the server**, in step 8, add to `.env`:
+
+```
+SITE_DOMAIN=turus-staging.berasraja.my.id
+COMPOSE_FILE=compose.yml:compose.tunnel.yml
+TUNNEL_TOKEN=<token>
+```
+
+Leave `ACME_EMAIL` as copied: Caddy does not run, but the compose file still requires a value. Then deploy as usual. In the dashboard the tunnel turns **Healthy**, and `deploy.sh` checks `https://<SITE_DOMAIN>/health/ready` through Cloudflare. Until the server connects, the hostname shows Cloudflare error 1033.
+
+The security group needs **no inbound rules**: use Session Manager for a shell. Outbound stays open (cloudflared uses port 7844 and 443, plus ghcr.io, Clerk and the ERP).
+
+**The ERP sees a changing IP.** Without an Elastic IP, the address staging uses to call `ERP_BASE_URL` changes when the instance is stopped and started. If the ERP only accepts known IPs, attach an Elastic IP anyway (for outbound only; still no inbound rules) and give the ERP that address.
+
+To go back to Caddy, remove the two tunnel lines from `.env`, then do steps 1 to 3 above (Elastic IP, ports 80 and 443, A record) and redeploy the same tag.
 
 ## Deploy and roll back
 

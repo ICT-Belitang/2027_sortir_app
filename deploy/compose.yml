@@ -5,7 +5,8 @@
 #   ./deploy.sh sha-1a2b3c4      # pull that image tag and restart
 #
 # Only Caddy publishes ports (80, 443). PostgreSQL, the api and nginx stay on the
-# internal network.
+# internal network. compose.tunnel.yml replaces Caddy with a Cloudflare Tunnel, which
+# publishes no ports at all.
 
 name: turus
 

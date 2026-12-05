@@ -51,3 +51,18 @@ updates:
       timezone: Asia/Jakarta
     commit-message:
       prefix: docker
+
+  # Images named in deploy/compose*.yml: cloudflared (pinned), caddy and postgres.
+  - package-ecosystem: docker-compose
+    directory: /deploy
+    schedule:
+      interval: weekly
+      day: monday
+      time: '08:00'
+      timezone: Asia/Jakarta
+    ignore:
+      # A PostgreSQL major needs a dump and restore, not a tag change.
+      - dependency-name: postgres
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: docker
