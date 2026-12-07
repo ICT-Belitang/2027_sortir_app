@@ -1,4 +1,4 @@
-﻿{
+{
   "name": "@turus/api",
   "version": "0.1.0",
   "private": true,
@@ -19,8 +19,8 @@
     "jobs:once": "tsx --env-file-if-exists=../../.env src/jobs/run-once.ts"
   },
   "dependencies": {
-    "@clerk/backend": "^3.34.0",
-    "@clerk/fastify": "^3.1.110",
+    "@clerk/backend": "^3.36.0",
+    "@clerk/fastify": "^3.1.113",
     "drizzle-orm": "^0.45.4",
     "fastify": "^5.12.8",
     "pg": "^8.23.1",
@@ -30,7 +30,7 @@
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
     "drizzle-kit": "^0.31.11",
-    "standardwebhooks": "^1.3.0",
+    "standardwebhooks": "^1.4.1",
     "tsx": "^4.23.15",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
