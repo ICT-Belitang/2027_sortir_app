@@ -8,7 +8,7 @@ Staging and production run the same files from this folder. Only `deploy/.env` d
 | ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production`          |
 | Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)                      |
 | Backups              | on the server                                                  | on the server and in S3, plus EBS snapshots           |
-| Reached through      | Cloudflare Tunnel, `turus-staging.berasraja.my.id`             | Caddy on an Elastic IP                                |
+| Reached through      | Cloudflare Tunnel, `turus-staging.berasraja.my.id`             | `turus.berasraja.my.id`                               |
 
 Why these sizes:
 
