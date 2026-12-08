@@ -5,7 +5,7 @@
  * audit_log is append-only, so the test site and users stay (deactivated) afterwards.
  */
 import { randomBytes, randomInt } from 'node:crypto';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import type pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.js';
@@ -13,6 +13,7 @@ import { createDb, type Db } from '../src/db/client.js';
 import { runMigrations } from '../src/db/run-migrations.js';
 import {
   appUsers,
+  auditLog,
   erpAccounts,
   sites,
   terminals,
@@ -530,6 +531,30 @@ describe.skipIf(!url)('turus API', () => {
     const notas = (await req('GET', '/master/notas', clerk.op)).json().notas;
     expect(notas.map((n: { notaNo: string }) => n.notaNo)).toContain(erp.notaNo(5));
     expect((await req('POST', '/turus', clerk.op, turusBody(5))).statusCode).toBe(201);
+  });
+
+  it('audit rows for turus and terminals say where the request came from (ICT-18)', async () => {
+    const rows = await db
+      .select({ action: auditLog.action, ip: auditLog.ip, userAgent: auditLog.userAgent })
+      .from(auditLog)
+      .where(
+        and(
+          eq(auditLog.siteId, ids.site),
+          inArray(auditLog.action, [
+            'turus.create',
+            'turus.cancel',
+            'terminal.assign',
+            'terminal.release',
+          ]),
+        ),
+      );
+    expect(new Set(rows.map((r) => r.action))).toEqual(
+      new Set(['turus.create', 'turus.cancel', 'terminal.assign', 'terminal.release']),
+    );
+    for (const r of rows) {
+      expect(r.ip).toBe('127.0.0.1');
+      expect(r.userAgent).toBeTruthy();
+    }
   });
 
   it('publishes OpenAPI docs without a login', async () => {

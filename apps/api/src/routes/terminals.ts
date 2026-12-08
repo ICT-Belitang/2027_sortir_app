@@ -4,12 +4,13 @@
  * getavailableterminals, setsiteandterminal and clearsiteandterminal.
  */
 import { and, asc, eq, isNull, ne, or, sql } from 'drizzle-orm';
-import type { FastifyPluginAsync } from 'fastify';
+import type { FastifyPluginAsync, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Db } from '../db/client.js';
 import { appUsers, auditLog, sites, terminals } from '../db/schema.js';
 import { HttpError, parse } from '../http/errors.js';
 import type { ApiDocs } from '../http/openapi.js';
+import { auditRequest } from './actor.js';
 import { requireSite, type Caller, type CallerResolver } from './context.js';
 
 const TerminalParams = z.object({ terminalId: z.uuid() });
@@ -32,10 +33,18 @@ export const terminalRoutes: FastifyPluginAsync<{
     mine: sql<boolean>`coalesce(${terminals.assignedUserId} = ${c.userId}, false)`,
   });
 
-  const audit = (c: Caller, action: string, terminalId: string, siteId: string, changes: object) =>
+  const audit = (
+    req: FastifyRequest,
+    c: Caller,
+    action: string,
+    terminalId: string,
+    siteId: string,
+    changes: object,
+  ) =>
     db.insert(auditLog).values({
       actorUserId: c.userId,
       actorClerkId: c.clerkUserId,
+      ...auditRequest(req),
       action,
       entityType: 'terminal',
       entityId: terminalId,
@@ -158,6 +167,7 @@ export const terminalRoutes: FastifyPluginAsync<{
       await tx.insert(auditLog).values({
         actorUserId: c.userId,
         actorClerkId: c.clerkUserId,
+        ...auditRequest(req),
         action: 'terminal.assign',
         entityType: 'terminal',
         entityId: terminalId,
@@ -201,7 +211,7 @@ export const terminalRoutes: FastifyPluginAsync<{
         .where(and(eq(terminals.id, terminalId), eq(terminals.assignedUserId, t.assignedUserId)))
         .returning({ id: terminals.id });
       if (released) {
-        await audit(c, 'terminal.release', terminalId, t.siteId, {
+        await audit(req, c, 'terminal.release', terminalId, t.siteId, {
           assignedUserId: { from: t.assignedUserId, to: null },
         });
       }
