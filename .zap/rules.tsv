@@ -1,3 +1,10 @@
 # ZAP baseline rule decisions (ICT-18), read by .github/workflows/zap.yml.
 # Format: <rule id> TAB <IGNORE | INFO | WARN | FAIL> TAB <reason, who decided, when>.
 # Rules not listed keep ZAP's default (WARN). Keep this list short: fix before ignoring.
+10015	INFO	Cache-Control no-cache on / (and SPA fallback paths) is on purpose: the page must be revalidated after each deploy. ICT-18, 2026-12-08.
+10049	INFO	config.js and /api are no-store on purpose (per-environment config, user data). ICT-18, 2026-12-08.
+10050	INFO	/assets/* are content-hashed and immutable, so Cloudflare may serve them from cache. ICT-18, 2026-12-08.
+10055	INFO	style-src 'unsafe-inline': Clerk styles its sign-in at runtime and needs it. ICT-18, 2026-12-08.
+10063	INFO	Permissions-Policy is set on the HTML page, where it applies; not needed on JS or config.js. ICT-18, 2026-12-08.
+10109	INFO	Informational: the app is a single-page app. ICT-18, 2026-12-08.
+90004	INFO	No cross-origin isolation needed; COEP require-corp would break Clerk's sign-in and challenge frames. ICT-18, 2026-12-08.
