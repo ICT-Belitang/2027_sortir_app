@@ -2,6 +2,8 @@
 
 Staging and production run the same files from this folder. Only `deploy/.env` differs.
 
+Going live at a site: [golive-bpr1.md](golive-bpr1.md) (ICT-20).
+
 |                      | Staging                                                        | Production                                            |
 | -------------------- | -------------------------------------------------------------- | ----------------------------------------------------- |
 | EC2 (ap-southeast-3) | t4g.small (2 vCPU, 2 GB, arm64), 20 GB gp3, encrypted          | c5.large (2 vCPU, 4 GB, x86_64), 30 GB gp3, encrypted |
