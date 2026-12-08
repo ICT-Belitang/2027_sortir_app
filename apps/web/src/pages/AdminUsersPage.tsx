@@ -61,7 +61,7 @@ export function AdminUsersPage() {
     }
   };
 
-  if (users.loading && !users.data) return <p>Memuat…</p>;
+  if (users.loading && !users.data) return <p className="muted">Memuat…</p>;
   if (users.error || !users.data) {
     return (
       <p role="alert" className="alert alert-error">
@@ -75,7 +75,7 @@ export function AdminUsersPage() {
 
   return (
     <section className="sortir" aria-labelledby="users-title">
-      <header className="sortir-head">
+      <header className="page-head">
         <h1 id="users-title">Pengguna</h1>
         <div className="filters">
           <span className="muted small">
@@ -101,7 +101,7 @@ export function AdminUsersPage() {
           {message.text}
         </p>
       )}
-      <div className="card table-scroll">
+      <div className="card flush table-scroll">
         <table className="grid history">
           <thead>
             <tr>

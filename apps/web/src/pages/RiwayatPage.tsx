@@ -42,6 +42,9 @@ interface TurusDetail extends Turus {
 
 const signedKg = (v: string | null) =>
   v === null ? '–' : Number(v) > 0 ? `+${formatKg(v)}` : formatKg(v);
+/** Same colours as the Sortir screen: amber when counted over the netto, blue under. */
+const selisihClass = (v: string | null) =>
+  `num selisih-cell${v === null || Number(v) === 0 ? '' : Number(v) > 0 ? ' over' : ' under'}`;
 
 /**
  * Riwayat turus (ICT-16): this terminal's or the whole site's turus, newest first, with
@@ -64,7 +67,7 @@ export function RiwayatPage() {
 
   return (
     <section className="sortir" aria-labelledby="riwayat-title">
-      <header className="sortir-head">
+      <header className="page-head">
         <h1 id="riwayat-title">Riwayat turus</h1>
         <div className="filters">
           <div className="segmented" role="group" aria-label="Tampilkan">
@@ -110,11 +113,11 @@ export function RiwayatPage() {
         </p>
       )}
 
-      <div className="card table-scroll">
+      <div className="card flush table-scroll">
         {list.loading && !list.data ? (
-          <p>Memuat…</p>
+          <p className="muted">Memuat…</p>
         ) : !list.data?.turus.length ? (
-          <p className="muted">Belum ada turus{status ? ' dengan status ini' : ''}.</p>
+          <p className="muted empty">Belum ada turus{status ? ' dengan status ini' : ''}.</p>
         ) : (
           <table className="grid history">
             <thead>
@@ -152,7 +155,7 @@ export function RiwayatPage() {
                       <span className="muted small block">{t.createdBy}</span>
                     </td>
                     <td className="num">{formatKg(t.totalKg)}</td>
-                    <td className="num">{signedKg(t.selisihKg)}</td>
+                    <td className={selisihClass(t.selisihKg)}>{signedKg(t.selisihKg)}</td>
                     <td>
                       <span className={`badge badge-${v.tone}`}>{v.label}</span>
                       {v.detail && <span className="muted small block">{v.detail}</span>}
@@ -230,7 +233,7 @@ function TurusDialog({
       )}
       {t && v && (
         <>
-          <p>
+          <p className="dialog-status">
             <span className={`badge badge-${v.tone}`}>{v.label}</span>{' '}
             {v.detail && <span className="muted small">{v.detail}</span>}
           </p>
@@ -296,7 +299,7 @@ function TurusDialog({
             <dt>Netto timbangan</dt>
             <dd className="num">{t.nettoKg ? formatKg(t.nettoKg) : '–'}</dd>
             <dt>Selisih</dt>
-            <dd className="num">{signedKg(t.selisihKg)}</dd>
+            <dd className={selisihClass(t.selisihKg)}>{signedKg(t.selisihKg)}</dd>
             <dt>Zak tolak</dt>
             <dd className="num">{t.zakTolak}</dd>
           </dl>

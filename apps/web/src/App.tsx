@@ -1,5 +1,5 @@
 import { SignIn, useAuth, UserButton, useUser } from '@clerk/react';
-import { Link, Navigate, Outlet, Route, Routes } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router';
 import { hasRole, parseRole, type Role } from './auth/roles';
 import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
 import { AdminErpSyncPage } from './pages/AdminErpSyncPage';
@@ -42,16 +42,19 @@ export function useRole(): Role | null {
 function RequireRole({ role }: { role: Role }) {
   const { isLoaded, isSignedIn } = useAuth();
   const userRole = useRole();
-  if (!isLoaded) return <p style={styles.page}>Memuat…</p>;
+  if (!isLoaded) return <p className="page muted">Memuat…</p>;
   if (!isSignedIn) return <Navigate to="/sign-in" replace />;
   if (!hasRole(userRole, role)) {
     return (
-      <main style={styles.page}>
-        <h1>Tidak ada akses</h1>
-        <p>
-          Akun Anda belum diberi peran {role === 'admin' ? 'admin' : 'operator'}. Hubungi admin ICT.
-        </p>
-        <UserButton />
+      <main className="page-center">
+        <section className="card no-access">
+          <h1>Tidak ada akses</h1>
+          <p>
+            Akun Anda belum diberi peran {role === 'admin' ? 'admin' : 'operator'}. Hubungi admin
+            ICT.
+          </p>
+          <UserButton />
+        </section>
       </main>
     );
   }
@@ -61,57 +64,44 @@ function RequireRole({ role }: { role: Role }) {
 function Layout() {
   const role = useRole();
   return (
-    <div style={{ fontFamily: 'system-ui, sans-serif' }}>
-      <header style={styles.header}>
-        <Link to="/" style={{ fontWeight: 600, color: 'inherit', textDecoration: 'none' }}>
-          <span style={{ whiteSpace: 'nowrap' }}>Turus Sortir v2</span>
-        </Link>
-        <nav
-          style={{
-            display: 'flex',
-            flexWrap: 'wrap',
-            justifyContent: 'flex-end',
-            gap: '8px 16px',
-            alignItems: 'center',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          <Link to="/sortir">Sortir</Link>
-          <Link to="/riwayat">Riwayat</Link>
-          {hasRole(role, 'admin') && (
-            <>
-              <Link to="/terminal">Terminal</Link>
-              <Link to="/admin/erp-sync">ERP Sync</Link>
-              <Link to="/admin/users">Pengguna</Link>
-              <Link to="/admin/erp-accounts">Akun ERP</Link>
-            </>
-          )}
-          <UserButton />
-        </nav>
+    <>
+      <header className="app-header">
+        <div className="app-header-inner">
+          <Link to="/" className="brand">
+            <span className="brand-mark" aria-hidden="true">
+              T
+            </span>
+            Turus Sortir
+          </Link>
+          <nav className="app-nav" aria-label="Menu utama">
+            <NavLink to="/sortir">Sortir</NavLink>
+            <NavLink to="/riwayat">Riwayat</NavLink>
+            {hasRole(role, 'admin') && (
+              <>
+                <span className="nav-sep" aria-hidden="true" />
+                <NavLink to="/terminal">Terminal</NavLink>
+                <NavLink to="/admin/erp-sync">ERP Sync</NavLink>
+                <NavLink to="/admin/users">Pengguna</NavLink>
+                <NavLink to="/admin/erp-accounts">Akun ERP</NavLink>
+              </>
+            )}
+          </nav>
+          <div className="app-user">
+            <UserButton />
+          </div>
+        </div>
       </header>
-      <main style={styles.page}>
+      <main className="page">
         <Outlet />
       </main>
-    </div>
+    </>
   );
 }
 
 function SignInPage() {
   return (
-    <main style={{ ...styles.page, display: 'grid', placeItems: 'center', minHeight: '80vh' }}>
+    <main className="page-center">
       <SignIn routing="path" path="/sign-in" />
     </main>
   );
 }
-
-const styles = {
-  page: { fontFamily: 'system-ui, sans-serif', padding: 32 },
-  header: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: 16,
-    padding: '12px 32px',
-    borderBottom: '1px solid #ddd',
-  },
-} as const;

@@ -81,7 +81,7 @@ export function AdminErpSyncPage() {
 
   return (
     <section className="sortir" aria-labelledby="sync-title">
-      <header className="sortir-head">
+      <header className="page-head">
         <h1 id="sync-title">ERP Sync</h1>
         <div className="filters">
           <label className="visually-hidden" htmlFor="sync-site">
@@ -137,11 +137,11 @@ export function AdminErpSyncPage() {
         </p>
       )}
 
-      <div className="card table-scroll">
+      <div className="card flush table-scroll">
         {sync.loading && !sync.data ? (
-          <p>Memuat…</p>
+          <p className="muted">Memuat…</p>
         ) : !sync.data?.rows.length ? (
-          <p className="muted">Tidak ada baris.</p>
+          <p className="muted empty">Tidak ada baris.</p>
         ) : (
           <table className="grid history">
             <thead>

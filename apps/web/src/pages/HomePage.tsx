@@ -14,8 +14,14 @@ interface Me {
 export function HomePage() {
   const { data, error, loading } = useApiGet<Me>('/api/me');
 
-  if (loading) return <p>Memuat…</p>;
-  if (error || !data) return <p role="alert">Gagal memuat profil ({error?.message}).</p>;
+  if (loading) return <p className="muted">Memuat…</p>;
+  if (error || !data) {
+    return (
+      <p role="alert" className="alert alert-error">
+        Gagal memuat profil ({error?.message}).
+      </p>
+    );
+  }
 
   return (
     <>
@@ -26,7 +32,7 @@ export function HomePage() {
       </p>
       <ul className="home-cards">
         <li>
-          <Link to="/sortir" className="card home-card">
+          <Link to="/sortir" className="card home-card main">
             <strong>Sortir Gabah / Beras</strong>
             <span className="muted">Input jumlah zak per grade untuk nota timbang.</span>
           </Link>
