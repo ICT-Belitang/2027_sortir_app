@@ -235,13 +235,16 @@ When the email arrives, open **ERP Sync** in the app. It shows the row, its last
 
 ## Security scan after each new server (ICT-18)
 
-Run the OWASP ZAP baseline scan from any PC with Docker, against the server's address:
+Run the OWASP ZAP baseline scan from GitHub: **Actions → ZAP baseline → Run workflow**, with the
+server's address as target (staging is the default). The findings are on the run's summary page;
+decisions about known findings live in [`.zap/rules.tsv`](../.zap/rules.tsv). From a PC with Docker
+the same scan is:
 
 ```sh
 docker run --rm -t ghcr.io/zaproxy/zaproxy:stable zap-baseline.py -t https://<SITE_DOMAIN>
 ```
 
-It looks without attacking, so it is safe on production too. Expect no FAIL lines.
+It looks without attacking, so it is safe on production too, and during UAT. Expect no FAIL lines.
 
 Two WARN lines are known and accepted:
 

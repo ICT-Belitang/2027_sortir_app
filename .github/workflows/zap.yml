@@ -1,0 +1,45 @@
+name: ZAP baseline
+
+# ICT-18: OWASP ZAP baseline scan of a running environment (staging by default).
+# Passive only: ZAP spiders the site and reads the answers, it sends no attacks, so it is
+# safe to run during UAT. Run it from Actions > ZAP baseline > Run workflow. It also runs
+# on a pull request that changes this file or the rules, to show the effect of the change.
+# Rule decisions (accepted findings and why) are in .zap/rules.tsv.
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: URL to scan
+        default: https://turus-staging.berasraja.my.id
+  pull_request:
+    paths:
+      - .github/workflows/zap.yml
+      - .zap/**
+
+permissions:
+  contents: read
+
+jobs:
+  baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      TARGET: ${{ inputs.target || 'https://turus-staging.berasraja.my.id' }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Target is up
+        run: curl --fail --silent --show-error --max-time 20 "$TARGET/health/ready"
+      - name: ZAP baseline scan
+        run: |
+          # The ZAP container runs as uid 1000; let it write the reports here.
+          chmod a+w .zap
+          set +e
+          docker run --rm -v "$PWD/.zap:/zap/wrk:rw" ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$TARGET" -j -c rules.tsv -w report.md -J report.json
+          code=$?
+          set -e
+          cat .zap/report.md >> "$GITHUB_STEP_SUMMARY"
+          # 0 = clean, 2 = warnings only (listed in the summary), 1 = a FAIL rule hit,
+          # anything else = the scan itself broke.
+          echo "zap-baseline exit code: $code"
+          [ "$code" -eq 0 ] || [ "$code" -eq 2 ]

@@ -1,0 +1,3 @@
+# ZAP baseline rule decisions (ICT-18), read by .github/workflows/zap.yml.
+# Format: <rule id> TAB <IGNORE | INFO | WARN | FAIL> TAB <reason, who decided, when>.
+# Rules not listed keep ZAP's default (WARN). Keep this list short: fix before ignoring.
