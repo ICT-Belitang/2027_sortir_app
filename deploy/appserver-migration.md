@@ -26,14 +26,14 @@ run side by side.
 
 ## Servers
 
-|         | Production                                                         | Staging                         |
-| ------- | ------------------------------------------------------------------ | ------------------------------- |
-| Type    | c5.large (2 vCPU, 4 GB, x86_64)                                    | t4g.small (2 vCPU, 2 GB, arm64) |
-| OS      | Ubuntu 24.04 LTS or Amazon Linux 2023                              | same as production              |
-| Disk    | 30 GB gp3, **encrypted**                                           | 20 GB gp3, encrypted            |
-| Network | Elastic IP; security group: 80 and 443 from anywhere, nothing else | same                            |
-| Access  | IAM role with SSM (Session Manager), no SSH port                   | same                            |
-| Backups | `backup.sh` daily, copy to S3; EBS snapshot weekly                 | `backup.sh` daily               |
+|         | Production                                                        | Staging                         |
+| ------- | ----------------------------------------------------------------- | ------------------------------- |
+| Type    | c5.large (2 vCPU, 4 GB, x86_64)                                   | t4g.small (2 vCPU, 2 GB, arm64) |
+| OS      | Ubuntu 26.04 LTS                                                  | same as production              |
+| Disk    | 30 GB gp3, **encrypted**                                          | 20 GB gp3, encrypted            |
+| Network | Cloudflare Tunnel; security group with no inbound rules           | same                            |
+| Access  | own IAM role with SSM (Session Manager), no key pair, no SSH port | same                            |
+| Backups | `backup.sh` daily, copy to S3; AWS Backup images every 4 h        | `backup.sh` daily; AWS Backup   |
 
 Both run the same images (`ghcr.io/ict-belitang/turus-{api,web}`, multi-arch). Setup and
 deploy follow [README.md](README.md).
@@ -41,10 +41,10 @@ deploy follow [README.md](README.md).
 ## Hostnames
 
 v2 needs **new** hostnames, because `sortirapps.*` still serve the old app during the
-switch. To decide:
+switch:
 
-- production, for example `turus.berasraja.com`;
-- staging, for example `turus-staging.berasraja.com`.
+- production: `turus.berasraja.my.id`;
+- staging: `turus-staging.berasraja.my.id`.
 
 After the last site has switched, `sortirapps.*` point to the new server and redirect to
 the v2 hostname, so old bookmarks keep working.
@@ -53,8 +53,9 @@ the v2 hostname, so old bookmarks keep working.
 
 ### 1. Servers and staging (ICT-17)
 
-1. Launch the staging and production instances as above; attach Elastic IPs.
-2. Create the DNS records for the new hostnames.
+1. Launch the staging and production instances as above, following README.md steps 1 to 5.
+2. Create a Cloudflare Tunnel per server with its public hostname; Cloudflare adds the DNS
+   records itself.
 3. On each server: install Docker, copy `deploy/`, fill `.env`, run `./deploy.sh <tag>`.
 4. Staging: Clerk development instance, ERP `https://stagingbpr.berasraja.com/`.
 5. Security checks on staging (ICT-18): ZAP baseline, SSL Labs, Mozilla Observatory.

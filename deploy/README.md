@@ -7,8 +7,9 @@ Staging and production run the same files from this folder. Only `deploy/.env` d
 | EC2 (ap-southeast-3) | t4g.small (2 vCPU, 2 GB, arm64), 20 GB gp3, encrypted          | c5.large (2 vCPU, 4 GB, x86_64), 30 GB gp3, encrypted |
 | ERP                  | `https://stagingbpr.berasraja.com/`, `ERP_ENVIRONMENT=staging` | production URL, `ERP_ENVIRONMENT=production`          |
 | Clerk                | development instance (`pk_test_`)                              | production instance (`pk_live_`)                      |
-| Backups              | on the server                                                  | on the server and in S3, plus EBS snapshots           |
-| Reached through      | Cloudflare Tunnel, `turus-staging.berasraja.my.id`             | `turus.berasraja.my.id`                               |
+| OS                   | Ubuntu 26.04 LTS                                               | Ubuntu 26.04 LTS                                      |
+| Backups              | on the server, plus AWS Backup images                          | on the server and in S3, plus AWS Backup images       |
+| Reached through      | Cloudflare Tunnel, `turus-staging.berasraja.my.id`             | Cloudflare Tunnel, `turus.berasraja.my.id`            |
 
 Why these sizes:
 
@@ -26,7 +27,7 @@ internet ──443──> caddy ──> web (nginx: app files, /api) ──> api
 
 Only Caddy opens ports (80 and 443). The database is not reachable from outside.
 
-Staging replaces Caddy with a Cloudflare Tunnel and opens no ports at all:
+Staging and production replace Caddy with a Cloudflare Tunnel and open no ports at all:
 
 ```
 internet ──443──> Cloudflare ══tunnel══> cloudflared ──> web ──> api ──> db
@@ -48,51 +49,74 @@ The api applies database migrations each time it starts.
 
 ## One-time server setup
 
-Staging uses the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, open no inbound ports and add no A record. Do [Cloudflare Tunnel](#cloudflare-tunnel-staging) instead.
+Both servers use the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, open no inbound ports and add no A record. Do [Cloudflare Tunnel](#cloudflare-tunnel) instead. Steps 1 to 3 as written are for running Caddy.
 
-1. **Instance.** Launch the instance with Ubuntu 24.04 LTS (arm64 for t4g, x86_64 for c5). Attach an Elastic IP.
-2. **Security group.** Open these only:
-   - 80 and 443 to everyone (Caddy needs 80 for the certificate).
-   - SSH 22 only from the office IP. Better: no SSH, and use Session Manager instead.
-3. **DNS.** Add an A record from `SITE_DOMAIN` to the Elastic IP.
-4. **Instance role (IAM).** Attach a role with:
+1. **Instance.** In the EC2 console (Jakarta), launch with:
+   - **Ubuntu 26.04 LTS**, arm64 for t4g, x86_64 for c5 (supported until April 2031);
+   - **no key pair**: shells go through Session Manager;
+   - the VPC "AWS New App Server 2027", its public subnet in ap-southeast-3a, and **Auto-assign public IP: Enable**. The subnet doesn't assign one by itself and the VPC has no NAT, so without it the server can't reach ghcr.io, Clerk, the ERP or Cloudflare. The account has no default VPC: always pick the subnet;
+   - the disk as gp3 with **Encrypted** ticked (`aws/ebs` key); encryption is not on by default in this account;
+   - under Advanced details: **Termination protection** on, **Metadata version** V2 only with hop limit 2, and on t4g **Credit specification** Standard;
+   - tags `Name`, `Environment` and `App = Turus`, on the instance and its volume.
+
+   With Caddy instead of the tunnel, attach an Elastic IP.
+
+2. **Security group.** One per server, named after it (`turus-staging`, `turus-production`). AWS rejects names that start with `sg-`. With the tunnel it has **no inbound rules**. With Caddy, open only:
+   - 80 and 443 to everyone (Caddy needs 80 for the certificate);
+   - no SSH: use Session Manager.
+3. **DNS.** With Caddy only: add an A record from `SITE_DOMAIN` to the Elastic IP.
+4. **Instance role (IAM).** One role per server, `turus-staging-ec2` and `turus-production-ec2` (IAM → Roles → Create role → AWS service → EC2), with:
    - `AmazonSSMManagedInstanceCore` (for Session Manager);
-   - `logs:CreateLogGroup`, `logs:CreateLogStream`, `logs:PutLogEvents` (for alerts);
-   - production only: `s3:PutObject` on the backup bucket prefix.
-5. **Software.** Install:
+   - `CloudWatchAgentServerPolicy` (logs for alerts);
+   - production only: `s3:PutObject` on the backup bucket prefix, as an inline policy.
+
+   Don't reuse `EC2RoleForSSM`: its old `AmazonEC2RoleforSSM` policy can read and write every S3 bucket in the account.
+
+5. **Software.** Connect with Session Manager (EC2 → instance → Connect → Session Manager). It opens `sh` as `ssm-user`; run `sudo -i` first, because `deploy.sh` and `backup.sh` call `docker` without `sudo`. Install:
    - Docker Engine and the compose plugin, from Docker's apt repository (docs.docker.com/engine/install/ubuntu);
-   - production: the AWS CLI (`sudo snap install aws-cli --classic`).
+   - production: the AWS CLI (`snap install aws-cli --classic`).
 
-   On t4g.small, add a 2 GB swap file.
-
-6. **This folder.** Put it at `/opt/turus/deploy`. Either use a sparse checkout with a read-only deploy key:
+   On t4g.small, add a 2 GB swap file:
 
    ```sh
-   git clone --depth 1 --filter=blob:none --sparse git@github.com:ICT-Belitang/2027_sortir_app.git /opt/turus
+   fallocate -l 2G /swapfile && chmod 600 /swapfile && mkswap /swapfile && swapon /swapfile
+   echo '/swapfile none swap sw 0 0' >> /etc/fstab
+   ```
+
+6. **This folder.** Put it at `/opt/turus/deploy`. The repository is public, so a sparse checkout over HTTPS needs no key:
+
+   ```sh
+   git clone --depth 1 --filter=blob:none --sparse https://github.com/ICT-Belitang/2027_sortir_app.git /opt/turus
    cd /opt/turus && git sparse-checkout set deploy
    ```
 
-   or copy the folder up yourself.
+   `git -C /opt/turus pull` brings later changes to this folder.
 
-7. **Registry login.** Create a GitHub _classic_ token with only `read:packages`, then:
+7. **Registry login.** The images are private. Create a GitHub _classic_ token with only `read:packages` (keep it in the password manager), then:
 
    ```sh
    docker login ghcr.io -u <github-user>
    ```
 
-8. **Settings.**
+   Paste the token at the password prompt.
+
+8. **Settings.** Copy the template and generate the secrets straight into it, so they are never printed:
 
    ```sh
    cd /opt/turus/deploy
    cp .env.example .env
    chmod 600 .env
+   sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(openssl rand -hex 24)|; s|^ERP_CRED_MASTER_KEY=.*|ERP_CRED_MASTER_KEY=$(openssl rand -base64 32)|" .env
    ```
 
-   Fill in every value. Generate the secrets on the server:
-   - `openssl rand -hex 24` for `POSTGRES_PASSWORD` (letters and digits only, because it goes into a URL);
-   - `openssl rand -base64 32` for `ERP_CRED_MASTER_KEY`. Keep an offline copy.
+   `POSTGRES_PASSWORD` is letters and digits only, because it goes into a URL. Keep an offline copy of `ERP_CRED_MASTER_KEY` (`grep '^ERP_CRED_MASTER_KEY=' .env`) in the password manager: without it the stored ERP passwords must be entered again. Each server gets its own master key.
 
-   Use a different master key on each server.
+   Fill in the rest with `nano .env`. Then check that only the values set later are still empty (`IMAGE_TAG`, `CLERK_WEBHOOK_SIGNING_SECRET`, and `BACKUP_S3_URI` on staging), without printing any secret:
+
+   ```sh
+   grep -E '^[A-Z_]+=$' .env | cut -d= -f1
+   docker compose config --quiet && echo compose-ok
+   ```
 
 9. **First deploy.** Use a tag from the Images workflow summary:
 
@@ -107,18 +131,18 @@ Staging uses the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, open 
 11. **Jobs.** Turn on `JOBS_ENABLED=true` only on the one server that should post PRs for that ERP environment, then redeploy the same tag.
 12. **Backups.** Set up backups and alerts (below), then run `./restore-test.sh` once.
 
-## Cloudflare Tunnel (staging)
+## Cloudflare Tunnel
 
-`compose.tunnel.yml` adds a `cloudflared` container and leaves Caddy stopped. cloudflared connects out to Cloudflare, and Cloudflare sends `turus-staging.berasraja.my.id` through that connection to `web`. The server needs no inbound ports, no Elastic IP and no A record, and its IP may change at every start.
+`compose.tunnel.yml` adds a `cloudflared` container and leaves Caddy stopped. cloudflared connects out to Cloudflare, and Cloudflare sends the site's hostname (`turus-staging.berasraja.my.id`, `turus.berasraja.my.id`) through that connection to `web`. The server needs no inbound ports, no Elastic IP and no A record, and its IP may change at every start.
 
 **In Cloudflare** (zone `berasraja.my.id`, done once):
 
-1. **Zero Trust → Networks → Tunnels:** a tunnel per server (`turus-staging`). The token is in the tunnel's install command, after `--token`. Keep it in the password manager; it is the only thing a stranger needs to serve their own site under your hostname.
-2. **Public hostname** (also called a published application route) on that tunnel: `turus-staging.berasraja.my.id` → `http://web:8080`. Cloudflare adds the CNAME itself. Use one subdomain level only: the free certificate covers `*.berasraja.my.id`, not `*.*.berasraja.my.id`.
+1. **Zero Trust → Networks → Tunnels:** a tunnel per server (`turus-staging`, `turus-production`), type Cloudflared. Don't run its install command: Docker runs cloudflared. The token is in the tunnel's install command, after `--token`. Keep it in the password manager; it is the only thing a stranger needs to serve their own site under your hostname.
+2. **Public hostname** (also called a published application route) on that tunnel: the site's hostname → service type HTTP, URL `web:8080`. Cloudflare adds the CNAME itself. Use one subdomain level only: the free certificate covers `*.berasraja.my.id`, not `*.*.berasraja.my.id`.
 3. **SSL/TLS → Edge Certificates:** Always Use HTTPS on, Minimum TLS 1.2, HSTS on with max-age 12 months and no includeSubDomains. This replaces Caddy's HSTS header.
-4. No Cloudflare Access: staging is public, and the Clerk development instance is **Invite-only**, so only invited users can sign in.
+4. No Cloudflare Access: the site is public, and both Clerk instances are **Invite-only**, so only invited users can sign in.
 
-**On the server**, in step 8, add to `.env`:
+**On the server**, in step 8, set in `.env` (staging shown; production uses `turus.berasraja.my.id` and its own tunnel's token):
 
 ```
 SITE_DOMAIN=turus-staging.berasraja.my.id
@@ -130,7 +154,7 @@ Leave `ACME_EMAIL` as copied: Caddy does not run, but the compose file still req
 
 The security group needs **no inbound rules**: use Session Manager for a shell. Outbound stays open (cloudflared uses port 7844 and 443, plus ghcr.io, Clerk and the ERP).
 
-**The ERP sees a changing IP.** Without an Elastic IP, the address staging uses to call `ERP_BASE_URL` changes when the instance is stopped and started. If the ERP only accepts known IPs, attach an Elastic IP anyway (for outbound only; still no inbound rules) and give the ERP that address.
+**The ERP sees a changing IP.** Without an Elastic IP, the address the server uses to call `ERP_BASE_URL` changes when the instance is stopped and started. If the ERP only accepts known IPs, attach an Elastic IP anyway (for outbound only; still no inbound rules) and give the ERP that address.
 
 To go back to Caddy, remove the two tunnel lines from `.env`, then do steps 1 to 3 above (Elastic IP, ports 80 and 443, A record) and redeploy the same tag.
 
@@ -157,7 +181,8 @@ Deploy outside working hours: a restart is a short outage for every site. A PR p
 ```
 
 - Dumps go to `BACKUP_DIR` (default `/var/backups/turus`). They are kept for `BACKUP_KEEP_DAYS` days and checked with `pg_restore --list`.
-- Production: set `BACKUP_S3_URI` to a private bucket in ap-southeast-3 with default encryption and a 30-day lifecycle rule. Also add a Data Lifecycle Manager policy for daily EBS snapshots, kept 7 days.
+- Production: set `BACKUP_S3_URI` to a private bucket in ap-southeast-3 with default encryption and a 30-day lifecycle rule.
+- Whole-server images: the account's AWS Backup plan already images every EC2 instance in Jakarta every 4 hours and keeps them 7 days, staging included. No Data Lifecycle Manager policy is needed.
 - **Test a restore** after setup and then monthly. This restores into a scratch database, prints row counts, and drops it; the live database is not touched:
 
   ```sh
