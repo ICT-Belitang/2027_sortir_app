@@ -260,6 +260,47 @@ After the scan, also check:
 
 Both are free websites; enter the server's address.
 
+## Querying the database (pgAdmin, DBeaver)
+
+The database has no open port. From a PC, reach it through a Session Manager port
+forward, which finds the server by its Name tag, so it keeps working when the server's IP
+changes:
+
+```
+pgAdmin/DBeaver -> localhost:15432 == Session Manager ==> server 127.0.0.1:5432 -> db
+```
+
+`compose.yml` publishes the database on the server's loopback only (`127.0.0.1:5432`).
+Nothing outside the server can reach it, and the security group still has no inbound
+rules.
+
+**Once per server**, make the read-only user `report`. It prints the password once:
+
+```sh
+cd /opt/turus/deploy && ./db-report-user.sh
+```
+
+`report` can read every table in `public`, including tables added later. It can't change
+anything, and its queries stop after 60 s. Don't use `sortirapp` in a GUI tool: it owns
+the database, and one wrong click can change or delete data.
+
+**Once per PC:** install the AWS CLI and the
+[Session Manager plugin](https://docs.aws.amazon.com/systems-manager/latest/userguide/session-manager-working-with-install-plugin.html).
+The AWS user needs `ec2:DescribeInstances` and `ssm:StartSession` on the document
+`AWS-StartPortForwardingSession`. A read-only CLI user does not have `ssm:StartSession`.
+
+**Each time**, run this in PowerShell from this folder, and leave the window open while
+you work:
+
+```powershell
+.\db-tunnel.ps1                          # staging
+.\db-tunnel.ps1 -Environment production  # production
+```
+
+Then connect with host `localhost`, port `15432`, database `sortirapp`, user `report`, and
+SSL mode `disable`. The tunnel itself is already encrypted. Close the window, or press
+Ctrl+C, to end the tunnel.
+
 ## Everyday commands
 
 ```sh
