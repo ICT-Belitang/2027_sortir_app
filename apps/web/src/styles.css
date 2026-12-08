@@ -2,15 +2,26 @@
  * Turus Sortir design tokens and shared components.
  * System fonts only: weighbridge PCs may have no reliable internet, and the CSP allows
  * no external fonts. Components use the semantic tokens, never raw hex.
+ *
+ * Colours: rice-paddy green (actions) under a bright sky blue (header, links, info).
+ * Every text colour meets WCAG AA (4.5:1) on the background it is used on.
  */
 :root {
-  --color-primary: #1e3a5f;
-  --color-primary-hover: #16304f;
+  /* Paddy green: primary buttons, the main card, totals. 5.4:1 with white. */
+  --color-primary: #2f7a1f;
+  --color-primary-hover: #255f18;
   --color-on-primary: #ffffff;
-  --color-secondary: #1d4ed8;
-  --color-success: #047857;
-  --color-success-bg: #ecfdf5;
-  --color-success-border: #a7f3d0;
+  /* Sky blue: links and highlights. */
+  --color-secondary: #0369a1;
+  --color-sky: #0369a1;
+  --color-sky-deep: #075985;
+  --color-sky-light: #e6f3fb;
+  --color-paddy: #65a30d;
+  --color-paddy-light: #84cc16;
+  --color-paddy-dark: #3f6212;
+  --color-success: #166534;
+  --color-success-bg: #f0fdf4;
+  --color-success-border: #bbf7d0;
   --color-warning: #92400e;
   --color-warning-bg: #fffbeb;
   --color-warning-border: #fcd34d;
@@ -18,17 +29,17 @@
   --color-destructive-hover: #991b1b;
   --color-destructive-bg: #fef2f2;
   --color-destructive-border: #fca5a5;
-  --color-info: #1e40af;
-  --color-info-bg: #eff6ff;
-  --color-info-border: #bfdbfe;
-  --color-background: #f1f4f8;
+  --color-info: #075985;
+  --color-info-bg: #e0f2fe;
+  --color-info-border: #7dd3fc;
+  --color-background: #f3f8f4;
   --color-foreground: #0f172a;
   --color-card: #ffffff;
-  --color-muted: #f1f5f9;
+  --color-muted: #eef4ef;
   --color-muted-foreground: #475569;
-  --color-border: #cbd5e1;
-  --color-border-subtle: #e2e8f0;
-  --color-ring: #2563eb;
+  --color-border: #c9d6cd;
+  --color-border-subtle: #e0e9e2;
+  --color-ring: #0284c7;
 
   --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -52,7 +63,9 @@
 
 body {
   margin: 0;
-  background: var(--color-background);
+  /* Light sky at the top of the page, fading into the pale green of the field. */
+  background: linear-gradient(180deg, var(--color-sky-light) 0, var(--color-background) 360px)
+    no-repeat var(--color-background);
   color: var(--color-foreground);
   font-family: var(--font-sans);
   font-size: 16px;
@@ -198,9 +211,24 @@ button.danger:hover:not(:disabled) {
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--color-primary);
+  /* Clear sky over a strip of rice field. */
+  background: linear-gradient(180deg, var(--color-sky-deep), var(--color-sky));
   color: var(--color-on-primary);
-  box-shadow: 0 1px 0 rgb(15 23 42 / 0.2);
+  box-shadow: 0 2px 6px rgb(15 23 42 / 0.12);
+}
+
+.app-header::after {
+  content: '';
+  display: block;
+  height: 5px;
+  background: linear-gradient(
+    90deg,
+    var(--color-paddy-dark),
+    var(--color-paddy) 25%,
+    var(--color-paddy-light) 50%,
+    var(--color-paddy) 75%,
+    var(--color-paddy-dark)
+  );
 }
 
 .app-header-inner {
@@ -233,6 +261,7 @@ button.danger:hover:not(:disabled) {
   border-radius: var(--radius);
   background: var(--color-on-primary);
   color: var(--color-primary);
+  box-shadow: inset 0 -4px 0 var(--color-paddy-light);
   font-size: 15px;
   font-weight: 800;
 }
@@ -251,7 +280,7 @@ button.danger:hover:not(:disabled) {
   min-height: 40px;
   padding: 0 var(--space-3);
   border-radius: var(--radius);
-  color: #dbe4ef;
+  color: #e0f2fe;
   text-decoration: none;
   font-weight: 500;
   white-space: nowrap;
@@ -265,13 +294,13 @@ button.danger:hover:not(:disabled) {
 
 .app-nav a[aria-current='page'] {
   background: var(--color-on-primary);
-  color: var(--color-primary);
+  color: var(--color-sky);
   font-weight: 600;
 }
 
 .app-nav a:focus-visible,
 .brand:focus-visible {
-  outline-color: #93c5fd;
+  outline-color: #bae6fd;
 }
 
 .app-nav .nav-sep {
