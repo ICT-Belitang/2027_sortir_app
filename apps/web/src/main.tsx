@@ -44,7 +44,7 @@ createRoot(root).render(
         <ClerkWithRouter />
       </BrowserRouter>
     ) : (
-      <main style={{ fontFamily: 'system-ui, sans-serif', padding: 32 }}>
+      <main className="page">
         <h1>Turus Sortir v2</h1>
         <p>
           Login belum dikonfigurasi: isi <code>VITE_CLERK_PUBLISHABLE_KEY</code> di{' '}

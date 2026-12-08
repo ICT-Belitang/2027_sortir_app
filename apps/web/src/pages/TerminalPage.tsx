@@ -46,7 +46,7 @@ export function TerminalPage() {
     }
   };
 
-  if (list.loading && !list.data) return <p>Memuat…</p>;
+  if (list.loading && !list.data) return <p className="muted">Memuat…</p>;
   if (list.error || !list.data) {
     return (
       <p role="alert" className="alert alert-error">
@@ -57,7 +57,7 @@ export function TerminalPage() {
 
   return (
     <section className="sortir" aria-labelledby="terminal-title">
-      <header className="sortir-head">
+      <header className="page-head">
         <h1 id="terminal-title">Setting Terminal</h1>
         <p className="muted">
           Site <strong>{list.data.site.name}</strong> · ganti site lewat menu Pengguna
@@ -71,7 +71,7 @@ export function TerminalPage() {
           {message.text}
         </p>
       )}
-      <div className="card">
+      <div className="card flush">
         <table className="grid">
           <thead>
             <tr>

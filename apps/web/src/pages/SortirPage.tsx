@@ -66,6 +66,9 @@ const DUPLICATE_NOTA =
   'Nomor nota ini dipakai lebih dari satu nota timbang di ERP. Pilih nota lain atau hubungi admin.';
 const kg = (c: Cents) => formatKg(kgString(c));
 const signedKg = (c: Cents) => (c > 0 ? `+${kg(c)}` : kg(c));
+/** Colour of the selisih: none (no netto yet), zero, over or under the netto. */
+const selisihTone = (c: Cents | null) =>
+  c === null ? 'none' : c === 0 ? 'zero' : c > 0 ? 'over' : 'under';
 
 function loadDraft(): { draft: Draft; savedAt: string } | null {
   try {
@@ -80,10 +83,20 @@ function loadDraft(): { draft: Draft; savedAt: string } | null {
 
 export function SortirPage() {
   const me = useApiGet<MeTerminal>('/api/v1/me/terminal');
-  if (me.loading && !me.data) return <p>Memuat…</p>;
-  if (me.error || !me.data) return <p role="alert">Gagal memuat terminal ({me.error?.message}).</p>;
+  if (me.loading && !me.data) return <p className="muted">Memuat…</p>;
+  if (me.error || !me.data) {
+    return (
+      <p role="alert" className="alert alert-error">
+        Gagal memuat terminal ({me.error?.message}).
+      </p>
+    );
+  }
   if (!me.data.site) {
-    return <p role="alert">Akun Anda belum diberi site. Hubungi admin ICT.</p>;
+    return (
+      <p role="alert" className="alert alert-warning">
+        Akun Anda belum diberi site. Hubungi admin ICT.
+      </p>
+    );
   }
   if (!me.data.terminal) return <TerminalPicker onPicked={me.reload} />;
   return <SortirForm terminalCode={me.data.terminal.code} siteName={me.data.site.name} />;
@@ -119,10 +132,10 @@ function TerminalPicker({ onPicked }: { onPicked: () => void }) {
   };
 
   return (
-    <section className="card" aria-labelledby="pick-title">
+    <section className="card picker" aria-labelledby="pick-title">
       <h1 id="pick-title">Pilih terminal</h1>
       <p className="muted">Sebelum menyortir, pilih terminal yang Anda pakai.</p>
-      {list.loading && !list.data && <p>Memuat…</p>}
+      {list.loading && !list.data && <p className="muted">Memuat…</p>}
       {err && (
         <p role="alert" className="alert alert-error">
           {err}
@@ -139,7 +152,7 @@ function TerminalPicker({ onPicked }: { onPicked: () => void }) {
               <span>
                 <strong>{t.code}</strong> {t.name}
               </span>
-              <span className="muted">
+              <span className={`badge ${t.free ? 'badge-success' : 'badge-neutral'}`}>
                 {t.free ? 'Kosong' : `Dipakai ${t.assignedTo?.name ?? 'orang lain'}`}
               </span>
             </button>
@@ -293,6 +306,11 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
   if (saved) {
     return (
       <section className="card success" aria-live="polite">
+        <span className="success-icon" aria-hidden="true">
+          <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor">
+            <path d="M5 12.5l4.5 4.5L19 7.5" strokeWidth="2.5" strokeLinecap="round" />
+          </svg>
+        </span>
         <h1>Turus tersimpan</h1>
         <p>
           <strong className="code">{saved.code}</strong> untuk nota {saved.notaNo}, total{' '}
@@ -323,9 +341,9 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
 
   return (
     <div className="sortir">
-      <header className="sortir-head">
+      <header className="page-head">
         <h1>Sortir</h1>
-        <p className="muted">
+        <p className="chip">
           {siteName} · Terminal <strong>{terminalCode}</strong>
         </p>
       </header>
@@ -391,7 +409,12 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
       <div className="sortir-grid">
         <div className="sortir-main">
           <fieldset className="card">
-            <legend>Pengiriman</legend>
+            <legend>
+              <span className="legend-step" aria-hidden="true">
+                1
+              </span>
+              Pengiriman
+            </legend>
             <div className="fields">
               <Field label="Nota timbang" required error={errorFor('nota')} wide>
                 <select
@@ -518,19 +541,24 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
           </fieldset>
 
           <fieldset className="card">
-            <legend>Input zak per grade</legend>
+            <legend>
+              <span className="legend-step" aria-hidden="true">
+                2
+              </span>
+              Input zak per grade
+            </legend>
             {!pid ? (
-              <p className="muted" id="lines" tabIndex={-1}>
+              <p className="muted empty-lines" id="lines" tabIndex={-1}>
                 Pilih nota dan item dulu.
               </p>
             ) : grades.loading && !grades.data ? (
-              <p>Memuat grade…</p>
+              <p className="muted empty-lines">Memuat grade…</p>
             ) : gradeList.length === 0 ? (
-              <p className="muted" id="lines" tabIndex={-1}>
+              <p className="muted empty-lines" id="lines" tabIndex={-1}>
                 Item ini tidak punya grade di ERP.
               </p>
             ) : (
-              <table className="grid" id="lines" tabIndex={-1}>
+              <table className="grid grade-grid" id="lines" tabIndex={-1}>
                 <thead>
                   <tr>
                     <th scope="col">Grade</th>
@@ -576,7 +604,7 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
                         <td>
                           <input
                             id={`kg-${g.id}`}
-                            className="num"
+                            className="num kg-input"
                             inputMode="decimal"
                             autoComplete="off"
                             aria-label={`Kg per zak ${g.name}`}
@@ -587,11 +615,19 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
                             onChange={(e) => setCell('kgs', g.id, e.target.value)}
                           />
                         </td>
-                        <td className="num">{line ? kg(line.cents) : '–'}</td>
+                        <td className="num weight">{line ? kg(line.cents) : '–'}</td>
                       </tr>
                     );
                   })}
                 </tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td className="num">{summary.totalSacks} zak</td>
+                    <td />
+                    <td className="num">{kg(summary.totalCents)}</td>
+                  </tr>
+                </tfoot>
               </table>
             )}
           </fieldset>
@@ -599,45 +635,59 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
 
         <aside className="card sortir-summary" aria-labelledby="summary-title">
           <h2 id="summary-title">Ringkasan</h2>
-          <dl className="totals" aria-live="polite">
-            <dt>Total zak</dt>
-            <dd className="num">{summary.totalSacks}</dd>
-            <dt>Total hitung</dt>
-            <dd className="num">{kg(summary.totalCents)}</dd>
-            <dt>Netto timbangan</dt>
-            <dd className="num">
-              {summary.nettoCents !== null
-                ? kg(summary.nettoCents)
-                : notaDetail
-                  ? 'belum selesai'
-                  : '–'}
-            </dd>
-            <dt>Selisih</dt>
-            <dd
-              className={`num ${summary.selisihCents ? (summary.selisihCents > 0 ? 'over' : 'under') : ''}`}
-            >
-              {summary.selisihCents !== null ? signedKg(summary.selisihCents) : '–'}
-              {summary.selisihCents !== null && summary.selisihCents !== 0 && (
-                <span className="hint">
-                  {summary.selisihCents > 0
+          <div aria-live="polite">
+            <dl className="stats">
+              <div className="stat">
+                <dt>Total zak</dt>
+                <dd className="num">{summary.totalSacks}</dd>
+              </div>
+              <div className="stat">
+                <dt>Total hitung</dt>
+                <dd className="num">{kg(summary.totalCents)}</dd>
+              </div>
+            </dl>
+            <dl className="totals">
+              <dt>Netto timbangan</dt>
+              <dd className="num">
+                {summary.nettoCents !== null ? (
+                  kg(summary.nettoCents)
+                ) : notaDetail ? (
+                  <span className="badge badge-info">Menunggu timbang</span>
+                ) : (
+                  '–'
+                )}
+              </dd>
+              <dt>Kategori</dt>
+              <dd>
+                {!pid
+                  ? '–'
+                  : ptype.loading && !ptype.data
+                    ? 'memeriksa…'
+                    : productType === 'gabah'
+                      ? 'GABAH'
+                      : productType === 'non_gabah'
+                        ? 'Bukan GABAH'
+                        : 'belum diketahui'}
+              </dd>
+            </dl>
+            <p className={`selisih selisih-${selisihTone(summary.selisihCents)}`}>
+              <span className="selisih-label">Selisih</span>
+              <span className="selisih-value num">
+                {summary.selisihCents !== null ? signedKg(summary.selisihCents) : '–'}
+              </span>
+              <span className="selisih-hint">
+                {summary.selisihCents === null
+                  ? notaDetail
+                    ? 'Muncul setelah timbangan selesai'
+                    : 'Pilih nota untuk melihat selisih'
+                  : summary.selisihCents > 0
                     ? 'hitung lebih dari netto'
-                    : 'hitung kurang dari netto'}
-                </span>
-              )}
-            </dd>
-            <dt>Kategori</dt>
-            <dd>
-              {!pid
-                ? '–'
-                : ptype.loading && !ptype.data
-                  ? 'memeriksa…'
-                  : productType === 'gabah'
-                    ? 'GABAH'
-                    : productType === 'non_gabah'
-                      ? 'Bukan GABAH'
-                      : 'belum diketahui'}
-            </dd>
-          </dl>
+                    : summary.selisihCents < 0
+                      ? 'hitung kurang dari netto'
+                      : 'hitung sama dengan netto'}
+              </span>
+            </p>
+          </div>
 
           <h3 className="preview-title">Pratinjau PR</h3>
           {summary.preview.length === 0 ? (
@@ -722,7 +772,7 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
           <dt>Total hitung</dt>
           <dd className="num">{kg(summary.totalCents)}</dd>
           <dt>Selisih</dt>
-          <dd className="num">
+          <dd className={`num selisih-text selisih-${selisihTone(summary.selisihCents)}`}>
             {summary.selisihCents !== null ? signedKg(summary.selisihCents) : 'belum ada netto'}
           </dd>
         </dl>
