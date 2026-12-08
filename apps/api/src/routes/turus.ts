@@ -29,6 +29,7 @@ import {
   totals,
   type CountedLine,
 } from '../turus/weights.js';
+import { auditRequest } from './actor.js';
 import { requireSite, type Caller, type CallerResolver } from './context.js';
 import { notaAmbiguous, TRUCK_TYPES } from './master.js';
 
@@ -287,6 +288,7 @@ export const turusRoutes: FastifyPluginAsync<{
         await tx.insert(auditLog).values({
           actorUserId: c.userId,
           actorClerkId: c.clerkUserId,
+          ...auditRequest(req),
           action: 'turus.create',
           entityType: 'turus',
           entityId: h!.code,
@@ -396,6 +398,7 @@ export const turusRoutes: FastifyPluginAsync<{
       await tx.insert(auditLog).values({
         actorUserId: c.userId,
         actorClerkId: c.clerkUserId,
+        ...auditRequest(req),
         action: 'turus.cancel',
         entityType: 'turus',
         entityId: code,

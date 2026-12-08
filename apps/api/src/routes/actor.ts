@@ -20,6 +20,12 @@ export async function actorOf(db: Db, req: FastifyRequest) {
 
 export type Actor = Awaited<ReturnType<typeof actorOf>>;
 
+/** Where the request came from, for audit_log rows (the client IP comes from nginx). */
+export const auditRequest = (req: FastifyRequest) => ({
+  ip: req.ip,
+  userAgent: req.headers['user-agent'] ?? null,
+});
+
 /** The audit_log columns that say who acted. */
 export const auditActor = (a: Actor) => ({
   actorUserId: a.appUserId,
