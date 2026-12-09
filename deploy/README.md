@@ -117,13 +117,21 @@ Both servers use the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, o
 
    ```sh
    grep -E '^[A-Z_]+=$' .env | cut -d= -f1
-   docker compose config --quiet && echo compose-ok
+   IMAGE_TAG=sha-1a2b3c4 docker compose config --quiet && echo compose-ok
    ```
+
+   `IMAGE_TAG` is empty until the first deploy, and the compose file requires it, so give it one just for this check. Nothing is written to `.env`.
 
 9. **First deploy.** Use a tag from the Images workflow summary:
 
    ```sh
    ./deploy.sh sha-1a2b3c4
+   ```
+
+   Then add the sites. A new database gets its tables from the migrations but no sites, and Akun ERP lists only sites. Safe to run again:
+
+   ```sh
+   docker compose exec api node dist/db/seed.js    # prints: Seeded 4 site(s).
    ```
 
 10. **App setup.** In the app, as admin:
