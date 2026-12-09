@@ -50,8 +50,7 @@ interface Option {
   id: number;
   name: string;
 }
-interface MeTerminal {
-  terminal: { id: string; code: string } | null;
+interface MeSite {
   site: { code: string; name: string } | null;
 }
 interface Saved {
@@ -82,12 +81,12 @@ function loadDraft(): { draft: Draft; savedAt: string } | null {
 }
 
 export function SortirPage() {
-  const me = useApiGet<MeTerminal>('/api/v1/me/terminal');
+  const me = useApiGet<MeSite>('/api/v1/me/site');
   if (me.loading && !me.data) return <p className="muted">Memuat…</p>;
   if (me.error || !me.data) {
     return (
       <p role="alert" className="alert alert-error">
-        Gagal memuat terminal ({me.error?.message}).
+        Gagal memuat site ({me.error?.message}).
       </p>
     );
   }
@@ -98,72 +97,10 @@ export function SortirPage() {
       </p>
     );
   }
-  if (!me.data.terminal) return <TerminalPicker onPicked={me.reload} />;
-  return <SortirForm terminalCode={me.data.terminal.code} siteName={me.data.site.name} />;
+  return <SortirForm siteName={me.data.site.name} />;
 }
 
-/** An operator must hold a terminal before saving (one terminal per user). */
-function TerminalPicker({ onPicked }: { onPicked: () => void }) {
-  const list = useApiGet<{
-    terminals: {
-      id: string;
-      code: string;
-      name: string;
-      free: boolean;
-      assignedTo: { name: string } | null;
-    }[];
-  }>('/api/v1/terminals');
-  const send = useApiSend();
-  const [busy, setBusy] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
-
-  const pick = async (id: string) => {
-    setBusy(id);
-    setErr(null);
-    try {
-      await send('POST', `/api/v1/terminals/${id}/assign`);
-      onPicked();
-    } catch (e) {
-      setErr((e as Error).message);
-      list.reload();
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  return (
-    <section className="card picker" aria-labelledby="pick-title">
-      <h1 id="pick-title">Pilih terminal</h1>
-      <p className="muted">Sebelum menyortir, pilih terminal yang Anda pakai.</p>
-      {list.loading && !list.data && <p className="muted">Memuat…</p>}
-      {err && (
-        <p role="alert" className="alert alert-error">
-          {err}
-        </p>
-      )}
-      <ul className="terminal-list">
-        {list.data?.terminals.map((t) => (
-          <li key={t.id}>
-            <button
-              type="button"
-              disabled={!t.free || busy !== null}
-              onClick={() => void pick(t.id)}
-            >
-              <span>
-                <strong>{t.code}</strong> {t.name}
-              </span>
-              <span className={`badge ${t.free ? 'badge-success' : 'badge-neutral'}`}>
-                {t.free ? 'Kosong' : `Dipakai ${t.assignedTo?.name ?? 'orang lain'}`}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName: string }) {
+function SortirForm({ siteName }: { siteName: string }) {
   const [restored] = useState(loadDraft);
   const [input, setDraft] = useState<Draft>(() => restored?.draft ?? emptyDraft());
   const [showRestored, setShowRestored] = useState(!!restored && hasInput(restored.draft));
@@ -281,13 +218,11 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
           ? `${(e as Error).message}. Pilih nota lain.`
           : code === 'nota_ambiguous'
             ? (e as Error).message
-            : code === 'no_terminal'
-              ? 'Anda belum memakai terminal. Muat ulang halaman dan pilih terminal.'
-              : `Gagal menyimpan: ${(e as Error).message}${
-                  e instanceof ApiRequestError && e.body.fields?.length
-                    ? ` (${e.body.fields.join(', ')})`
-                    : ''
-                }`,
+            : `Gagal menyimpan: ${(e as Error).message}${
+                e instanceof ApiRequestError && e.body.fields?.length
+                  ? ` (${e.body.fields.join(', ')})`
+                  : ''
+              }`,
       );
       if (code === 'nota_taken' || code === 'nota_ambiguous') notas.reload();
     } finally {
@@ -343,9 +278,7 @@ function SortirForm({ terminalCode, siteName }: { terminalCode: string; siteName
     <div className="sortir">
       <header className="page-head">
         <h1>Sortir</h1>
-        <p className="chip">
-          {siteName} · Terminal <strong>{terminalCode}</strong>
-        </p>
+        <p className="chip">{siteName}</p>
       </header>
 
       {showRestored && restored && (

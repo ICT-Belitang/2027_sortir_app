@@ -1,8 +1,9 @@
 /**
  * Turus (sack tally) endpoints (ICT-11). Replaces legacy saveturus, cancelturus,
- * getturus, getturusbyterminal, getturusbyid and getturushdrs.
+ * getturus, getturusbyterminal, getturusbyid and getturushdrs. Terminals were dropped
+ * on 2026-12-09: anyone signs in from any browser, so the user is what we record.
  *
- * The server, not the browser, decides: user, site and terminal (from the session),
+ * The server, not the browser, decides: user and site (from the session),
  * supplier and truck (from the nota), names (from the ERP), totals and selisih.
  */
 import { and, asc, desc, eq, inArray, type SQL } from 'drizzle-orm';
@@ -10,14 +11,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import { z } from 'zod';
 import { hasRole } from '../auth/roles.js';
 import type { Db } from '../db/client.js';
-import {
-  appUsers,
-  auditLog,
-  erpOutbox,
-  terminals,
-  turusDetail,
-  turusHeader,
-} from '../db/schema.js';
+import { appUsers, auditLog, erpOutbox, turusDetail, turusHeader } from '../db/schema.js';
 import type { SiteErp } from '../erp/site-erp.js';
 import { HttpError, parse } from '../http/errors.js';
 import type { ApiDocs } from '../http/openapi.js';
@@ -68,8 +62,6 @@ const CodeParams = z.object({ code: z.string().regex(/^TRS-\d{8}-\d{4,}$/) });
 const CancelBody = z.strictObject({ reason: z.string().trim().min(3).max(200) });
 const ListQuery = z.object({
   status: z.enum(['waiting', 'ready', 'posted', 'cancelled']).optional(),
-  /** Only turus of this terminal (must be in your site). */
-  terminalId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(300).default(100),
 });
 
@@ -90,8 +82,6 @@ const headerColumns = {
   code: turusHeader.code,
   status: turusHeader.status,
   siteId: turusHeader.siteId,
-  terminalId: turusHeader.terminalId,
-  terminalCode: terminals.code,
   createdBy: appUsers.name,
   createdAt: turusHeader.createdAt,
   notaId: turusHeader.notaId,
@@ -133,7 +123,6 @@ export const turusRoutes: FastifyPluginAsync<{
     db
       .select(headerColumns)
       .from(turusHeader)
-      .leftJoin(terminals, eq(turusHeader.terminalId, terminals.id))
       .innerJoin(appUsers, eq(turusHeader.createdBy, appUsers.id))
       .leftJoin(erpOutbox, eq(erpOutbox.turusId, turusHeader.id))
       .where(where);
@@ -171,7 +160,7 @@ export const turusRoutes: FastifyPluginAsync<{
     responses: {
       201: 'Turus tersimpan',
       404: 'Nota tidak ditemukan di site ini',
-      409: 'Nota sudah disortir, nomor nota ganda di ERP, atau belum memakai terminal',
+      409: 'Nota sudah disortir atau nomor nota ganda di ERP',
       422: 'Baris PR akan 0 kg atau kurang, atau gudang/grade tidak valid',
       502: 'ERP error',
       503: 'Akun ERP site belum diatur',
@@ -181,9 +170,6 @@ export const turusRoutes: FastifyPluginAsync<{
     const body = parse(CreateBody, req.body);
     const c = await caller(req);
     const site = requireSite(c);
-    if (!c.terminal || c.terminal.siteId !== site.id) {
-      throw new HttpError(409, 'no_terminal', 'Pilih terminal terlebih dahulu');
-    }
 
     // The nota must be a BELI nota of this site, not taken yet.
     const same = (await siteErp.notas(site.id)).filter((n) => n.notaNo === body.notaNo);
@@ -263,7 +249,6 @@ export const turusRoutes: FastifyPluginAsync<{
           .insert(turusHeader)
           .values({
             siteId: site.id,
-            terminalId: c.terminal!.id,
             createdBy: c.userId,
             notaId: nota.timbanganId,
             notaNo: nota.notaNo,
@@ -303,7 +288,7 @@ export const turusRoutes: FastifyPluginAsync<{
         return h!.code;
       });
     } catch (err) {
-      // Another terminal saved the same nota a moment ago.
+      // Someone else saved the same nota a moment ago.
       if (isNotaTaken(err)) throw notaTaken(nota.notaNo);
       throw err;
     }
@@ -325,7 +310,6 @@ export const turusRoutes: FastifyPluginAsync<{
     const where = and(
       eq(turusHeader.siteId, site.id),
       q.status ? eq(turusHeader.status, q.status) : undefined,
-      q.terminalId ? eq(turusHeader.terminalId, q.terminalId) : undefined,
     );
     const turus = await selectHeaders(where).orderBy(desc(turusHeader.createdAt)).limit(q.limit);
     return { turus };

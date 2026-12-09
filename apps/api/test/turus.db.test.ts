@@ -16,7 +16,6 @@ import {
   auditLog,
   erpAccounts,
   sites,
-  terminals,
   turusDetail,
   turusHeader,
 } from '../src/db/schema.js';
@@ -129,7 +128,7 @@ describe.skipIf(!url)('turus API', () => {
   const tag = `T${randomInt(1e6, 9e6)}`;
   const orgId = randomInt(2e9, 2.1e9);
   const erp = fakeErp(orgId, tag);
-  const ids = { site: '', other: '', noAccount: '', t1: '', t2: '' };
+  const ids = { site: '', other: '', noAccount: '' };
   const clerk = {
     op: `user_op_${tag}`,
     op2: `user_o2_${tag}`,
@@ -175,15 +174,6 @@ describe.skipIf(!url)('turus API', () => {
     ids.site = site!.id;
     ids.other = other!.id;
     ids.noAccount = noAccount!.id;
-    const [t1, t2] = await db
-      .insert(terminals)
-      .values([
-        { siteId: ids.site, code: 'T01', name: 'Terminal 1' },
-        { siteId: ids.site, code: 'T02', name: 'Terminal 2' },
-      ])
-      .returning({ id: terminals.id });
-    ids.t1 = t1!.id;
-    ids.t2 = t2!.id;
     await db.insert(appUsers).values([
       { clerkUserId: clerk.op, name: 'Operator Satu', role: 'operator' },
       { clerkUserId: clerk.op2, name: 'Operator Dua', role: 'operator' },
@@ -234,10 +224,6 @@ describe.skipIf(!url)('turus API', () => {
       await db.delete(turusDetail).where(inArray(turusDetail.turusId, hIds));
       await db.delete(turusHeader).where(inArray(turusHeader.id, hIds));
     }
-    await db
-      .update(terminals)
-      .set({ assignedUserId: null, assignedAt: null, isActive: false })
-      .where(inArray(terminals.siteId, siteIds));
     await db.delete(erpAccounts).where(inArray(erpAccounts.siteId, siteIds));
     await db
       .update(appUsers)
@@ -316,44 +302,18 @@ describe.skipIf(!url)('turus API', () => {
     });
   });
 
-  it('terminals: one user per terminal; only an admin releases one', async () => {
-    expect((await req('POST', '/turus', clerk.op, turusBody(1))).json().code).toBe('no_terminal');
-
-    const assign = await req('POST', `/terminals/${ids.t1}/assign`, clerk.op);
-    expect(assign.statusCode).toBe(200);
-    const taken = await req('POST', `/terminals/${ids.t1}/assign`, clerk.op2);
-    expect(taken.statusCode).toBe(409);
-    expect(taken.json().code).toBe('terminal_taken');
-    // Release is admin only: not another operator, and not the holder either.
-    expect((await req('POST', `/terminals/${ids.t1}/release`, clerk.op2)).statusCode).toBe(403);
-    expect((await req('POST', `/terminals/${ids.t1}/release`, clerk.op)).statusCode).toBe(403);
-
-    const list = await req('GET', '/terminals', clerk.op2);
-    expect(list.json().terminals).toEqual([
-      expect.objectContaining({
-        code: 'T01',
-        free: false,
-        mine: false,
-        assignedTo: { name: 'Operator Satu' },
-      }),
-      expect.objectContaining({ code: 'T02', free: true, mine: false }),
-    ]);
-
-    // Another site's terminal does not exist for this user.
-    expect((await req('POST', `/terminals/${ids.t1}/assign`, clerk.stranger)).statusCode).toBe(404);
-
-    // Admin can release anyone's terminal; op takes it back, op2 takes T02.
-    expect((await req('POST', `/terminals/${ids.t1}/release`, clerk.admin)).json()).toEqual({
-      released: true,
+  it('no terminal step: /me/site gives the caller its site; terminal routes are gone', async () => {
+    expect((await req('GET', '/me/site', clerk.op)).json()).toEqual({
+      site: { id: ids.site, code: tag, name: `Test ${tag}` },
     });
-    expect((await req('POST', `/terminals/${ids.t1}/assign`, clerk.op)).statusCode).toBe(200);
-    expect((await req('POST', `/terminals/${ids.t2}/assign`, clerk.op2)).statusCode).toBe(200);
-    expect((await req('GET', '/me/terminal', clerk.op)).json().terminal).toMatchObject({
-      code: 'T01',
-    });
+    expect((await req('GET', '/me/site', clerk.stranger)).json().site.code).toBe(`${tag}X`);
+    expect(
+      (await req('POST', '/terminals/00000000-0000-4000-8000-000000000000/assign', clerk.op))
+        .statusCode,
+    ).toBe(404);
   });
 
-  it('saves a turus: server-side totals and selisih; user, site, terminal from the session', async () => {
+  it('saves a turus: server-side totals and selisih; user and site from the session', async () => {
     const res = await req('POST', '/turus', clerk.op, turusBody(1));
     expect(res.statusCode).toBe(201);
     const t = res.json();
@@ -366,7 +326,6 @@ describe.skipIf(!url)('turus API', () => {
       supplierName: 'Supplier Test A',
       warehouseName: 'Gudang A',
       truckPlate: 'BN 1000 XX',
-      terminalCode: 'T01',
       createdBy: 'Operator Satu',
       totalSacks: 37,
       totalKg: '1850.00',
@@ -393,11 +352,11 @@ describe.skipIf(!url)('turus API', () => {
 
     expect((await req('GET', `/turus/${t.code}`, clerk.op2)).json().lines).toHaveLength(3);
     expect((await req('GET', `/turus/${t.code}`, clerk.stranger)).statusCode).toBe(404);
-    const list = (await req('GET', `/turus?terminalId=${ids.t1}`, clerk.op)).json().turus;
+    const list = (await req('GET', '/turus', clerk.op)).json().turus;
     expect(list.map((x: { code: string }) => x.code)).toContain(t.code);
   });
 
-  it('ICT-23: two terminals saving the same nota at once → one 201, one 409', async () => {
+  it('ICT-23: two operators saving the same nota at once → one 201, one 409', async () => {
     const [a, b] = await Promise.all([
       req('POST', '/turus', clerk.op, turusBody(2)),
       req('POST', '/turus', clerk.op2, turusBody(2)),
@@ -533,24 +492,17 @@ describe.skipIf(!url)('turus API', () => {
     expect((await req('POST', '/turus', clerk.op, turusBody(5))).statusCode).toBe(201);
   });
 
-  it('audit rows for turus and terminals say where the request came from (ICT-18)', async () => {
+  it('audit rows for turus say where the request came from (ICT-18)', async () => {
     const rows = await db
       .select({ action: auditLog.action, ip: auditLog.ip, userAgent: auditLog.userAgent })
       .from(auditLog)
       .where(
         and(
           eq(auditLog.siteId, ids.site),
-          inArray(auditLog.action, [
-            'turus.create',
-            'turus.cancel',
-            'terminal.assign',
-            'terminal.release',
-          ]),
+          inArray(auditLog.action, ['turus.create', 'turus.cancel']),
         ),
       );
-    expect(new Set(rows.map((r) => r.action))).toEqual(
-      new Set(['turus.create', 'turus.cancel', 'terminal.assign', 'terminal.release']),
-    );
+    expect(new Set(rows.map((r) => r.action))).toEqual(new Set(['turus.create', 'turus.cancel']));
     for (const r of rows) {
       expect(r.ip).toBe('127.0.0.1');
       expect(r.userAgent).toBeTruthy();
@@ -568,7 +520,7 @@ describe.skipIf(!url)('turus API', () => {
         '/api/v1/turus/{code}',
         '/api/v1/turus/{code}/cancel',
         '/api/v1/master/notas',
-        '/api/v1/terminals/{terminalId}/assign',
+        '/api/v1/me/site',
       ]),
     );
     expect(

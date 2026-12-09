@@ -411,13 +411,6 @@ fieldset.card > legend + * {
   margin: 0 0 var(--space-2);
 }
 
-/* Terminal picker (before the first sortir). */
-.picker {
-  max-width: 640px;
-  margin: var(--space-5) auto;
-  padding: var(--space-5);
-}
-
 /* Compact notices above the form, so the grade table stays near the top. */
 .sortir > .alert {
   padding-top: var(--space-2);

@@ -10,7 +10,7 @@ interface Me {
   site: string | null;
 }
 
-/** Home (ICT-14): profile and one card per screen; Setting Terminal for admins only. */
+/** Home (ICT-14): profile and one card per screen; admin cards for admins only. */
 export function HomePage() {
   const { data, error, loading } = useApiGet<Me>('/api/me');
 
@@ -40,19 +40,11 @@ export function HomePage() {
         <li>
           <Link to="/riwayat" className="card home-card">
             <strong>Riwayat</strong>
-            <span className="muted">
-              Turus terminal ini atau seluruh site, status PR, batalkan.
-            </span>
+            <span className="muted">Turus site ini, status PR, batalkan.</span>
           </Link>
         </li>
         {hasRole(data.role, 'admin') && (
           <>
-            <li>
-              <Link to="/terminal" className="card home-card">
-                <strong>Setting Terminal</strong>
-                <span className="muted">Lihat dan lepas terminal yang dipakai di site ini.</span>
-              </Link>
-            </li>
             <li>
               <Link to="/admin/erp-sync" className="card home-card">
                 <strong>ERP Sync</strong>
