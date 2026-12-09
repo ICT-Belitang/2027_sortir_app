@@ -71,7 +71,8 @@ Follow README.md "One-time server setup", with these values:
 - [ ] Deploy the tag that passed UAT: `./deploy.sh sha-<commit>`.
 - [ ] Invite the BPR 1 operators and admins in Clerk production. Set each user's role and
       site (BPR1) in **Pengguna**.
-- [ ] Short training for the operators: sign in, Sortir, Riwayat, cancel.
+- [ ] Short training for the operators: sign in, Sortir, Riwayat. Only admins cancel a
+      turus (decided 2026-12-09): an operator who saved a wrong turus asks an admin.
       Hand out the new address.
 
 ## E. Cutover day
@@ -115,7 +116,7 @@ Use this if v2 can't take intake at BPR 1 and a quick fix isn't possible.
    `./deploy.sh <same tag>`. While BPR 1 is the only site on v2, this switch covers it
    alone. Once more sites are on v2 (ICT-21), a per-site switch is needed instead.
 3. Turn the old app's jobs back on for org `1000003`, and put the old bookmark back.
-4. A turus that was saved in v2 but has no PR yet: cancel it in v2 (**Batalkan**), then
+4. A turus that was saved in v2 but has no PR yet: an admin cancels it in v2 (**Batalkan**), then
    enter it again in the old app. A turus that already has a PR stays as it is.
 5. Write down what went wrong on ICT-20 before trying again.
 

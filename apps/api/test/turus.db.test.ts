@@ -471,20 +471,26 @@ describe.skipIf(!url)('turus API', () => {
     });
   });
 
-  it('cancel frees the nota; a cancelled turus cannot be cancelled again', async () => {
+  it('cancel (admin only) frees the nota; a cancelled turus cannot be cancelled again', async () => {
     const created = await req('POST', '/turus', clerk.op, turusBody(5));
     const { code } = created.json();
-    expect((await req('POST', `/turus/${code}/cancel`, clerk.op, { reason: 'x' })).statusCode).toBe(
-      400,
-    );
+    // Operators cannot cancel, not even their own turus (decided 2026-12-09).
+    const byOperator = await req('POST', `/turus/${code}/cancel`, clerk.op, {
+      reason: 'Salah nota',
+    });
+    expect(byOperator.statusCode).toBe(403);
+    expect((await req('GET', `/turus/${code}`, clerk.op)).json().status).toBe('waiting');
+    expect(
+      (await req('POST', `/turus/${code}/cancel`, clerk.admin, { reason: 'x' })).statusCode,
+    ).toBe(400);
 
-    const cancelled = await req('POST', `/turus/${code}/cancel`, clerk.op2, {
+    const cancelled = await req('POST', `/turus/${code}/cancel`, clerk.admin, {
       reason: 'Salah nota',
     });
     expect(cancelled.statusCode).toBe(200);
     expect(cancelled.json()).toMatchObject({ status: 'cancelled', cancelReason: 'Salah nota' });
 
-    const twice = await req('POST', `/turus/${code}/cancel`, clerk.op, { reason: 'Lagi' });
+    const twice = await req('POST', `/turus/${code}/cancel`, clerk.admin, { reason: 'Lagi' });
     expect(twice.json().code).toBe('already_cancelled');
 
     const notas = (await req('GET', '/master/notas', clerk.op)).json().notas;

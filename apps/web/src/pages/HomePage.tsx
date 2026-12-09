@@ -40,7 +40,9 @@ export function HomePage() {
         <li>
           <Link to="/riwayat" className="card home-card">
             <strong>Riwayat</strong>
-            <span className="muted">Turus site ini, status PR, batalkan.</span>
+            <span className="muted">
+              Turus site ini dan status PR{hasRole(data.role, 'admin') && ', batalkan'}.
+            </span>
           </Link>
         </li>
         {hasRole(data.role, 'admin') && (
