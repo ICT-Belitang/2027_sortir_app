@@ -1,5 +1,7 @@
+import { useUser } from '@clerk/react';
 import { useRef, useState } from 'react';
 import { ApiError, useApiGet, useApiSend } from '../api';
+import { hasRole, parseRole } from '../auth/roles';
 import { formatDateTime, formatKg } from '../format';
 import {
   canCancel,
@@ -147,7 +149,7 @@ export function RiwayatPage() {
   );
 }
 
-/** One turus with its lines; cancel with a reason while allowed. */
+/** One turus with its lines; an admin can cancel it with a reason while allowed. */
 function TurusDialog({
   code,
   onClose,
@@ -158,6 +160,9 @@ function TurusDialog({
   onChanged: () => void;
 }) {
   const detail = useApiGet<TurusDetail>(`/api/v1/turus/${code}`);
+  const { user } = useUser();
+  // Cancel is admin only (decided 2026-12-09); the API enforces it too.
+  const isAdmin = hasRole(parseRole(user?.publicMetadata.role), 'admin');
   const send = useApiSend();
   const ref = useRef<HTMLDialogElement>(null);
   const [reason, setReason] = useState('');
@@ -300,7 +305,7 @@ function TurusDialog({
         </>
       )}
       <div className="actions">
-        {t && canCancel(t) && !cancelling && (
+        {t && isAdmin && canCancel(t) && !cancelling && (
           <button type="button" className="danger" onClick={() => setCancelling(true)}>
             Batalkan turus
           </button>

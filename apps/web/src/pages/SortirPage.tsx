@@ -710,7 +710,8 @@ function SortirForm({ siteName }: { siteName: string }) {
           </dd>
         </dl>
         <p className="muted small">
-          Setelah disimpan, nota ini tidak bisa dipilih lagi. Pembatalan hanya lewat admin.
+          Setelah disimpan, nota ini tidak bisa dipilih lagi. Pembatalan hanya oleh admin, selama PR
+          belum dibuat.
         </p>
         <div className="actions">
           <button type="button" className="primary" autoFocus onClick={() => void confirmSave()}>

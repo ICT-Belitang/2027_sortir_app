@@ -89,7 +89,7 @@ Rules enforced by the database:
 - `updated_at` is set by trigger on every update.
 
 Turus status flow: `waiting` (saved, weighing not done) → `ready` (weighing done, queued in
-`erp_outbox`) → `posted` (PR created). `cancelled` is allowed only before posting.
+`erp_outbox`) → `posted` (PR created). `cancelled` is allowed only before posting, and only by an admin (decided 2026-12-09).
 
 Migrations:
 

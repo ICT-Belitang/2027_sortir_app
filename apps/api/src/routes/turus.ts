@@ -332,9 +332,9 @@ export const turusRoutes: FastifyPluginAsync<{
   docs.add({
     method: 'post',
     path: '/api/v1/turus/:code/cancel',
-    summary: 'Batalkan turus yang belum diposting ke ERP; notanya bisa disortir lagi',
+    summary: 'Batalkan turus yang belum diposting ke ERP; notanya bisa disortir lagi (hanya admin)',
     tag,
-    minRole: 'operator',
+    minRole: 'admin',
     params: CodeParams,
     body: CancelBody,
     responses: {
@@ -342,7 +342,8 @@ export const turusRoutes: FastifyPluginAsync<{
       409: 'Sudah dibatalkan, atau PR sudah/sedang diposting',
     },
   });
-  app.post('/api/v1/turus/:code/cancel', async (req) => {
+  // Admin only (decided 2026-12-09): an operator asks an admin to cancel.
+  app.post('/api/v1/turus/:code/cancel', { config: { minRole: 'admin' } }, async (req) => {
     const { code } = parse(CodeParams, req.params);
     const { reason } = parse(CancelBody, req.body);
     const c = await caller(req);
