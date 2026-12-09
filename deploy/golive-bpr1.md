@@ -60,7 +60,8 @@ Follow README.md "One-time server setup", with these values:
 - [ ] `ERP_PR_USER_ID` (1000006), `ERP_PR_DOCTYPE_ID` (1000088) and
       `ERP_PR_PRICELIST_ID` (1000005) are the right ids **in the production ERP**. They
       were checked on staging only. A wrong id makes every PR fail or land wrong.
-- [ ] Deploy the current `main` tag with jobs off. As admin: enter the BPR 1 ERP login
+- [ ] Deploy the current `main` tag with jobs off, then add the sites:
+      `docker compose exec api node dist/db/seed.js`. As admin: enter the BPR 1 ERP login
       (Akun ERP) and press **Tes login**. Open Sortir as an operator and check that BPR 1's
       notas, suppliers, warehouses and grades load from the production ERP. Save nothing.
 - [ ] Security scan on production: Actions → ZAP baseline with target
