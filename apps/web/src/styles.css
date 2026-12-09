@@ -349,7 +349,7 @@ button.danger:hover:not(:disabled) {
   max-width: 72ch;
 }
 
-/* Small rounded label for context (site, terminal, environment). */
+/* Small rounded label for context (site, environment). */
 .chip {
   display: inline-flex;
   align-items: center;
@@ -611,26 +611,6 @@ button.danger:hover:not(:disabled) {
   color: var(--color-destructive);
   font-size: 14px;
   font-weight: 500;
-}
-
-.terminal-list {
-  list-style: none;
-  padding: 0;
-  margin: var(--space-4) 0 0;
-  display: grid;
-  gap: var(--space-2);
-}
-
-.terminal-list button {
-  width: 100%;
-  text-align: left;
-  min-height: 56px;
-  padding: var(--space-3) var(--space-4);
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1) var(--space-3);
-  justify-content: space-between;
-  font-size: 17px;
 }
 
 .confirm-inline {

@@ -71,8 +71,7 @@ Follow README.md "One-time server setup", with these values:
 - [ ] Deploy the tag that passed UAT: `./deploy.sh sha-<commit>`.
 - [ ] Invite the BPR 1 operators and admins in Clerk production. Set each user's role and
       site (BPR1) in **Pengguna**.
-- [ ] Add the BPR 1 terminals (T01, T02, …) to match the weighbridge PCs.
-- [ ] Short training for the operators: sign in, pick terminal, Sortir, Riwayat, cancel.
+- [ ] Short training for the operators: sign in, Sortir, Riwayat, cancel.
       Hand out the new address.
 
 ## E. Cutover day
@@ -82,7 +81,7 @@ Times below are examples.
 
 1. **Before work starts (about 07:00).** Check that production is healthy
    (`/health/ready`) and that the ERP Sync screen is empty.
-2. **Stop new turus in the old app for BPR 1.** Close the old app on the BPR 1 terminal PCs
+2. **Stop new turus in the old app for BPR 1.** Close the old app on the BPR 1 weighbridge PCs
    and remove its bookmark. From now on, every new turus at BPR 1 goes into v2. Notas that
    were sorted in the old app still appear in v2's list until the ERP has their PR. They
    must not be sorted again. If one is, v2 does not make a second PR: before sending, the
@@ -93,7 +92,7 @@ Times below are examples.
 4. **Let the old app's jobs finish BPR 1's open records,** then turn the old jobs off for
    org `1000003`, so nothing gets posted twice. _How this is done on the old messagingserver
    is still to be confirmed (see Open points)._
-5. **Set the new bookmark** `https://turus.berasraja.my.id` on every BPR 1 terminal PC.
+5. **Set the new bookmark** `https://turus.berasraja.my.id` on every BPR 1 weighbridge PC.
 6. **First turus.** An operator saves the first real turus. Check on the **ERP Sync**
    screen that its PR is created, and check the PR in the ERP: lines, quantities and
    warehouse.

@@ -130,34 +130,6 @@ export const appUsers = pgTable(
   (t) => [index('app_users_home_site_idx').on(t.homeSiteId)],
 );
 
-export const terminals = pgTable(
-  'terminals',
-  {
-    id: pk(),
-    siteId: uuid('site_id')
-      .notNull()
-      .references(() => sites.id, { onDelete: 'restrict' }),
-    /** Terminal code, unique within a site, e.g. T01. */
-    code: text('code').notNull(),
-    name: text('name').notNull(),
-    /** User currently working at this terminal. Null when free. */
-    assignedUserId: uuid('assigned_user_id').references(() => appUsers.id, {
-      onDelete: 'set null',
-    }),
-    assignedAt: tstz('assigned_at'),
-    isActive: boolean('is_active').notNull().default(true),
-    ...timestamps,
-  },
-  (t) => [
-    unique('terminals_site_code_uq').on(t.siteId, t.code),
-    index('terminals_assigned_user_idx').on(t.assignedUserId),
-    check(
-      'terminals_assignment_consistent',
-      sql`(${t.assignedUserId} IS NULL) = (${t.assignedAt} IS NULL)`,
-    ),
-  ],
-);
-
 /**
  * iDempiere login per site and environment (ICT-24). The password is AES-256-GCM
  * encrypted with ERP_CRED_MASTER_KEY from the environment; it is never stored in clear.
@@ -233,7 +205,6 @@ export const turusHeader = pgTable(
     siteId: uuid('site_id')
       .notNull()
       .references(() => sites.id, { onDelete: 'restrict' }),
-    terminalId: uuid('terminal_id').references(() => terminals.id, { onDelete: 'restrict' }),
     createdBy: uuid('created_by')
       .notNull()
       .references(() => appUsers.id, { onDelete: 'restrict' }),
@@ -281,12 +252,12 @@ export const turusHeader = pgTable(
     ...timestamps,
   },
   (t) => [
-    // ICT-23: one active turus per nota, even when two terminals save at the same moment.
+    // ICT-23: one active turus per nota, even when two operators save at the same moment.
     uniqueIndex('turus_header_active_nota_uq')
       .on(t.siteId, t.notaId)
       .where(sql`${t.status} <> 'cancelled'`),
     index('turus_header_site_status_idx').on(t.siteId, t.status),
-    index('turus_header_terminal_created_idx').on(t.terminalId, t.createdAt),
+    index('turus_header_site_created_idx').on(t.siteId, t.createdAt),
     index('turus_header_created_at_idx').on(t.createdAt),
     check('turus_header_kg_per_sack_positive', sql`${t.kgPerSack} > 0`),
     check('turus_header_total_sacks_nonneg', sql`${t.totalSacks} >= 0`),

@@ -1,5 +1,5 @@
 /**
- * Who is calling (ICT-11): the app user, their site and their terminal, taken from the
+ * Who is calling (ICT-11): the app user and their site, taken from the
  * verified session and the database, never from the request body.
  */
 import { and, eq } from 'drizzle-orm';
@@ -8,7 +8,7 @@ import type { AuthProvider } from '../auth/provider.js';
 import type { Role } from '../auth/roles.js';
 import { upsertAppUser } from '../auth/user-sync.js';
 import type { Db } from '../db/client.js';
-import { appUsers, sites, terminals } from '../db/schema.js';
+import { appUsers, sites } from '../db/schema.js';
 import { HttpError } from '../http/errors.js';
 
 export interface CallerSite {
@@ -25,7 +25,6 @@ export interface Caller {
   role: Role;
   /** Null for a user without a (valid, active) site claim. */
   site: CallerSite | null;
-  terminal: { id: string; code: string; siteId: string } | null;
 }
 
 export function contextResolver(db: Db, auth: AuthProvider | null) {
@@ -56,18 +55,12 @@ export function contextResolver(db: Db, auth: AuthProvider | null) {
           .where(and(eq(sites.code, session.siteCode), eq(sites.isActive, true)))
       : [];
 
-    const [terminal] = await db
-      .select({ id: terminals.id, code: terminals.code, siteId: terminals.siteId })
-      .from(terminals)
-      .where(eq(terminals.assignedUserId, user.id));
-
     return {
       userId: user.id,
       clerkUserId: session.clerkUserId,
       name: user.name,
       role: session.role!,
       site: site ?? null,
-      terminal: terminal ?? null,
     };
   };
 }

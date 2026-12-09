@@ -7,35 +7,6 @@
   align-items: center;
 }
 
-/* Two-way switch (this terminal / whole site). */
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  gap: 2px;
-  border: 1px solid var(--color-border);
-  border-radius: calc(var(--radius) + 3px);
-  background: var(--color-muted);
-}
-
-.segmented button {
-  min-height: 38px;
-  border: 0;
-  background: transparent;
-  color: var(--color-muted-foreground);
-}
-
-.segmented button:hover:not(:disabled) {
-  background: var(--color-card);
-  border: 0;
-}
-
-.segmented button[aria-pressed='true'],
-.segmented button[aria-pressed='true']:hover:not(:disabled) {
-  background: var(--color-primary);
-  color: var(--color-on-primary);
-  font-weight: 600;
-}
-
 .history td,
 .history th {
   vertical-align: top;

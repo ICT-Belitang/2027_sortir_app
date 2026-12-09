@@ -25,7 +25,7 @@ psql postgres "create database $scratch"
 trap 'psql postgres "drop database if exists $scratch" >/dev/null' EXIT
 docker compose exec -T db pg_restore -U "$user" -d "$scratch" --no-owner --exit-on-error <"$file"
 
-for t in sites app_users terminals turus_header turus_detail erp_outbox erp_accounts; do
+for t in sites app_users turus_header turus_detail erp_outbox erp_accounts; do
   printf '  %-14s %s rows\n' "$t" "$(psql "$scratch" "select count(*) from $t")"
 done
 echo "restore-test: OK (scratch database dropped)"

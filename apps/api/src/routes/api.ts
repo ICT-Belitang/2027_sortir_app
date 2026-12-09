@@ -12,7 +12,7 @@ import { adminRoutes } from './admin.js';
 import { contextResolver } from './context.js';
 import { erpAccountRoutes, type ErpRuntime } from './erp-accounts.js';
 import { masterRoutes } from './master.js';
-import { terminalRoutes } from './terminals.js';
+import { siteRoutes } from './sites.js';
 import { turusRoutes } from './turus.js';
 
 declare module 'fastify' {
@@ -154,6 +154,6 @@ export const apiRoutes: FastifyPluginAsync<{
   await app.register(erpAccountRoutes, { db, erp });
   await app.register(adminRoutes, { db, auth, docs });
   await app.register(masterRoutes, { db, siteErp, caller, docs });
-  await app.register(terminalRoutes, { db, caller, docs });
+  await app.register(siteRoutes, { db, caller, docs });
   await app.register(turusRoutes, { db, siteErp, caller, docs });
 };

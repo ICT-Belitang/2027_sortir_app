@@ -7,7 +7,6 @@ import { AdminUsersPage } from './pages/AdminUsersPage';
 import { HomePage } from './pages/HomePage';
 import { RiwayatPage } from './pages/RiwayatPage';
 import { SortirPage } from './pages/SortirPage';
-import { TerminalPage } from './pages/TerminalPage';
 
 /** Routes. Sign-up has no route: users are created by an admin in Clerk (ICT-9). */
 export function App() {
@@ -23,7 +22,6 @@ export function App() {
           <Route element={<RequireRole role="admin" />}>
             <Route path="admin/users" element={<AdminUsersPage />} />
             <Route path="admin/erp-accounts" element={<AdminErpAccountsPage />} />
-            <Route path="terminal" element={<TerminalPage />} />
             <Route path="admin/erp-sync" element={<AdminErpSyncPage />} />
           </Route>
         </Route>
@@ -79,7 +77,6 @@ function Layout() {
             {hasRole(role, 'admin') && (
               <>
                 <span className="nav-sep" aria-hidden="true" />
-                <NavLink to="/terminal">Terminal</NavLink>
                 <NavLink to="/admin/erp-sync">ERP Sync</NavLink>
                 <NavLink to="/admin/users">Pengguna</NavLink>
                 <NavLink to="/admin/erp-accounts">Akun ERP</NavLink>

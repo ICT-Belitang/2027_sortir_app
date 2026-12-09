@@ -1,6 +1,6 @@
 /** CLI: pnpm db:seed  (reads DATABASE_URL) */
 import { createDb } from './client.js';
-import { seed, seedSites, seedTerminals } from './seeding.js';
+import { seed, seedSites } from './seeding.js';
 
 const url = process.env.DATABASE_URL;
 if (!url) {
@@ -11,7 +11,7 @@ if (!url) {
 const { db, pool } = createDb(url, 1);
 try {
   await seed(db);
-  console.warn(`Seeded ${seedSites.length} site(s) and ${seedTerminals.length} terminal(s).`);
+  console.warn(`Seeded ${seedSites.length} site(s).`);
 } catch (err) {
   console.error('Seed failed:', err instanceof Error ? err.message : err);
   process.exitCode = 1;

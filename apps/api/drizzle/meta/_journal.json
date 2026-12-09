@@ -29,6 +29,13 @@
       "when": 1796290190307,
       "tag": "0003_outbox_needs_check",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796786290373,
+      "tag": "0004_drop_terminals",
+      "breakpoints": true
     }
   ]
 }

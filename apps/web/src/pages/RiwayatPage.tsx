@@ -14,7 +14,6 @@ import './sortir.css'; // .sortir layout and .grid table
 interface Turus extends TurusRow {
   createdAt: string;
   createdBy: string;
-  terminalCode: string | null;
   notaNo: string;
   supplierName: string;
   truckPlate: string | null;
@@ -47,46 +46,22 @@ const selisihClass = (v: string | null) =>
   `num selisih-cell${v === null || Number(v) === 0 ? '' : Number(v) > 0 ? ' over' : ' under'}`;
 
 /**
- * Riwayat turus (ICT-16): this terminal's or the whole site's turus, newest first, with
+ * Riwayat turus (ICT-16): the site's turus, newest first, with
  * the PR status. A turus can be cancelled until its PR is created or being sent.
  */
 export function RiwayatPage() {
-  const me = useApiGet<{ terminal: { id: string; code: string } | null }>('/api/v1/me/terminal');
-  const [scope, setScope] = useState<'terminal' | 'site'>('terminal');
   const [status, setStatus] = useState<'' | TurusStatus>('');
   const [openCode, setOpenCode] = useState<string | null>(null);
 
-  const terminal = me.data?.terminal ?? null;
-  const effectiveScope = terminal ? scope : 'site';
   const params = new URLSearchParams({ limit: '200' });
   if (status) params.set('status', status);
-  if (effectiveScope === 'terminal' && terminal) params.set('terminalId', terminal.id);
-  const list = useApiGet<{ turus: Turus[] }>(
-    me.loading && !me.data ? null : `/api/v1/turus?${params}`,
-  );
+  const list = useApiGet<{ turus: Turus[] }>(`/api/v1/turus?${params}`);
 
   return (
     <section className="sortir" aria-labelledby="riwayat-title">
       <header className="page-head">
         <h1 id="riwayat-title">Riwayat turus</h1>
         <div className="filters">
-          <div className="segmented" role="group" aria-label="Tampilkan">
-            <button
-              type="button"
-              aria-pressed={effectiveScope === 'terminal'}
-              disabled={!terminal}
-              onClick={() => setScope('terminal')}
-            >
-              Terminal {terminal?.code ?? '-'}
-            </button>
-            <button
-              type="button"
-              aria-pressed={effectiveScope === 'site'}
-              onClick={() => setScope('site')}
-            >
-              Semua di site
-            </button>
-          </div>
           <label className="visually-hidden" htmlFor="status-filter">
             Status
           </label>
@@ -125,7 +100,7 @@ export function RiwayatPage() {
                 <th scope="col">Kode</th>
                 <th scope="col">Waktu</th>
                 <th scope="col">Nota / supplier</th>
-                <th scope="col">Terminal</th>
+                <th scope="col">Oleh</th>
                 <th scope="col" className="num">
                   Total
                 </th>
@@ -150,10 +125,7 @@ export function RiwayatPage() {
                       {t.notaNo}
                       <span className="muted small block">{t.supplierName}</span>
                     </td>
-                    <td>
-                      {t.terminalCode ?? '-'}
-                      <span className="muted small block">{t.createdBy}</span>
-                    </td>
+                    <td>{t.createdBy}</td>
                     <td className="num">{formatKg(t.totalKg)}</td>
                     <td className={selisihClass(t.selisihKg)}>{signedKg(t.selisihKg)}</td>
                     <td>
@@ -262,7 +234,7 @@ function TurusDialog({
             )}
             <dt>Dibuat</dt>
             <dd>
-              {formatDateTime(t.createdAt)} · {t.createdBy} · {t.terminalCode ?? '-'}
+              {formatDateTime(t.createdAt)} · {t.createdBy}
             </dd>
           </dl>
           <table className="grid">

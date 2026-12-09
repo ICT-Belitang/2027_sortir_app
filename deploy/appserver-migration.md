@@ -69,9 +69,9 @@ Operators and admins test with the staging ERP. Fix what comes up, redeploy.
 
 1. Production `.env`: Clerk production instance, production ERP URL, new `ERP_CRED_MASTER_KEY`
    (keep an offline copy).
-2. Deploy, then set up BPR 1 users and terminals.
+2. Deploy, then set up BPR 1 users.
 3. Cutover for BPR 1 as in ICT-20: stop new records for org `1000003` in the old app, let
-   its jobs finish, turn its jobs off for that site, switch the terminal bookmarks.
+   its jobs finish, turn its jobs off for that site, switch the bookmarks on the weighbridge PCs.
 4. Watch ERP posting daily for the first week.
 
 ### 4. Remaining sites

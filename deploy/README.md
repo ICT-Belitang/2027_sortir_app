@@ -128,7 +128,6 @@ Both servers use the Cloudflare Tunnel: in steps 1 to 3, attach no Elastic IP, o
 
 10. **App setup.** In the app, as admin:
     - enter each site's ERP login (Akun ERP);
-    - add terminals;
     - in the Clerk Dashboard, add the webhook `https://<SITE_DOMAIN>/api/webhooks/clerk` (events user.created, user.updated, user.deleted) and put its signing secret in `.env`. Then run `./deploy.sh <same tag>` so the api picks it up.
 11. **Jobs.** Turn on `JOBS_ENABLED=true` only on the one server that should post PRs for that ERP environment, then redeploy the same tag.
 12. **Backups.** Set up backups and alerts (below), then run `./restore-test.sh` once.
