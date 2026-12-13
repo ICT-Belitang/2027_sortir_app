@@ -1,4 +1,5 @@
 import { parseRole, type Role } from './roles.js';
+import { signedInAtFromClaims } from './sign-in-age.js';
 
 /** The signed-in user as seen by the API, built from the verified Clerk session token. */
 export interface SessionUser {
@@ -7,6 +8,8 @@ export interface SessionUser {
   role: Role | null;
   /** From the `site` session claim (Clerk publicMetadata.site), a `sites.code`. */
   siteCode: string | null;
+  /** When this session signed in (Clerk's `fva` claim). Null when the token doesn't say. */
+  signedInAt: Date | null;
 }
 
 /**
@@ -17,11 +20,13 @@ export interface SessionUser {
 export function sessionUserFromClaims(
   clerkUserId: string,
   claims: Record<string, unknown> | null | undefined,
+  now: Date = new Date(),
 ): SessionUser {
   const site = claims?.site;
   return {
     clerkUserId,
     role: parseRole(claims?.role),
     siteCode: typeof site === 'string' && site !== '' ? site : null,
+    signedInAt: signedInAtFromClaims(claims, now),
   };
 }

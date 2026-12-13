@@ -674,3 +674,13 @@ button.danger:hover:not(:disabled) {
   max-width: 480px;
   text-align: center;
 }
+
+/* Sign-in page after an automatic sign-out (8 hours or a new day). */
+.sign-in-expired {
+  max-width: 400px;
+  margin: 0;
+  text-align: center;
+  background: var(--color-info-bg);
+  border-color: var(--color-info-border);
+  color: var(--color-info);
+}

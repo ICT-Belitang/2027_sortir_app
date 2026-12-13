@@ -41,7 +41,17 @@ describe('sessionUserFromClaims', () => {
       clerkUserId: 'user_1',
       role: 'admin',
       siteCode: 'BPR1',
+      signedInAt: null,
     });
+  });
+
+  it("reads the sign-in time from Clerk's fva claim (minutes since the password)", () => {
+    const now = new Date('2026-12-14T03:00:00Z');
+    expect(sessionUserFromClaims('u', { fva: [90, -1] }, now).signedInAt).toEqual(
+      new Date('2026-12-14T01:30:00Z'),
+    );
+    expect(sessionUserFromClaims('u', { fva: [-1, -1] }, now).signedInAt).toBeNull();
+    expect(sessionUserFromClaims('u', { fva: 'x' }, now).signedInAt).toBeNull();
   });
 
   it('treats missing claims and junk as no role / no site', () => {
@@ -72,6 +82,20 @@ describe('/api guard', () => {
       const bad = await app.inject({ method: 'GET', url, headers: bearer('forged') });
       expect(bad.statusCode).toBe(401);
     }
+  });
+
+  it('answers 401 sign_in_expired after 8 hours or a new WIB date, before any role check', async () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 3_600_000);
+    const expiredAuth = fakeAuth({
+      old: session('user_old', 'admin', { signedInAt: hoursAgo(8.5) }),
+      fresh: session('user_new', 'operator', { signedInAt: new Date() }),
+    });
+    const app = await buildApp({ env, ...noDb, auth: expiredAuth });
+    const old = await app.inject({ method: 'GET', url: '/api/me', headers: bearer('old') });
+    expect(old.statusCode).toBe(401);
+    expect(old.json()).toEqual({ error: 'Sign-in expired', code: 'sign_in_expired' });
+    const fresh = await app.inject({ method: 'GET', url: '/api/me', headers: bearer('fresh') });
+    expect(fresh.json()).not.toMatchObject({ code: 'sign_in_expired' });
   });
 
   it('answers 403 to a signed-in user without a role', async () => {
