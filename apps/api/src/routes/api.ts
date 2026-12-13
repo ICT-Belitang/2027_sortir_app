@@ -3,6 +3,7 @@ import type { FastifyPluginAsync } from 'fastify';
 import type { AuthProvider } from '../auth/provider.js';
 import { hasRole, type Role } from '../auth/roles.js';
 import type { SessionUser } from '../auth/session.js';
+import { signInExpired } from '../auth/sign-in-age.js';
 import { upsertAppUser } from '../auth/user-sync.js';
 import type { Db } from '../db/client.js';
 import { appUsers, sites } from '../db/schema.js';
@@ -60,6 +61,10 @@ export const apiRoutes: FastifyPluginAsync<{
 
     const user = auth.authenticate(req);
     if (!user) return reply.code(401).send({ error: 'Unauthorized', code: 'unauthorized' });
+    // One sign-in per working day: 8 hours at most, never past midnight WIB.
+    if (user.signedInAt && signInExpired(user.signedInAt, new Date())) {
+      return reply.code(401).send({ error: 'Sign-in expired', code: 'sign_in_expired' });
+    }
     req.user = user;
 
     const minRole = req.routeOptions.config.minRole ?? 'operator';

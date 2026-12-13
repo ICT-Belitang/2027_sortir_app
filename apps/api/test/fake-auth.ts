@@ -31,6 +31,6 @@ export const session = (
   clerkUserId: string,
   role: SessionUser['role'],
   extra: Partial<SessionUser> = {},
-): SessionUser => ({ clerkUserId, role, siteCode: null, ...extra });
+): SessionUser => ({ clerkUserId, role, siteCode: null, signedInAt: null, ...extra });
 
 export const bearer = (token: string) => ({ authorization: `Bearer ${token}` });

@@ -27,9 +27,26 @@ export class ApiRequestError extends ApiError {
   }
 }
 
+/**
+ * The API refuses a sign-in older than 8 hours or from a previous day (WIB) with
+ * `sign_in_expired`. Sign out right away instead of showing an error.
+ */
+function useSignOutIfExpired() {
+  const { signOut } = useAuth();
+  return useCallback(
+    (error: ApiRequestError) => {
+      if (error.status === 401 && error.code === 'sign_in_expired') {
+        void signOut({ redirectUrl: '/sign-in?expired=1' });
+      }
+    },
+    [signOut],
+  );
+}
+
 /** Returns a function that sends JSON (PUT/POST/…) with the Clerk session token. */
 export function useApiSend() {
   const { getToken } = useAuth();
+  const signOutIfExpired = useSignOutIfExpired();
   return useCallback(
     async <T>(method: string, path: string, body?: unknown): Promise<T> => {
       const token = await getToken();
@@ -42,10 +59,14 @@ export function useApiSend() {
         ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
       });
       const json = (await res.json().catch(() => ({}))) as unknown;
-      if (!res.ok) throw new ApiRequestError(res.status, json as ApiErrorBody);
+      if (!res.ok) {
+        const error = new ApiRequestError(res.status, json as ApiErrorBody);
+        signOutIfExpired(error);
+        throw error;
+      }
       return json as T;
     },
-    [getToken],
+    [getToken, signOutIfExpired],
   );
 }
 
@@ -55,6 +76,7 @@ export function useApiSend() {
  */
 export function useApiGet<T>(path: string | null) {
   const { getToken } = useAuth();
+  const signOutIfExpired = useSignOutIfExpired();
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   // The result remembers which request it answers, so "loading" is derived, never set.
@@ -77,7 +99,9 @@ export function useApiGet<T>(path: string | null) {
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => ({}))) as ApiErrorBody;
-        throw new ApiRequestError(res.status, body);
+        const error = new ApiRequestError(res.status, body);
+        signOutIfExpired(error);
+        throw error;
       }
       setResult({ key, path, data: (await res.json()) as T });
     })().catch((error: unknown) => {
@@ -85,7 +109,7 @@ export function useApiGet<T>(path: string | null) {
       setResult({ key, path, error: error instanceof Error ? error : new Error(String(error)) });
     });
     return () => ctrl.abort();
-  }, [path, key, getToken]);
+  }, [path, key, getToken, signOutIfExpired]);
 
   const current = key !== null && result?.key === key;
   return {

@@ -1,6 +1,7 @@
 import { SignIn, useAuth, UserButton, useUser } from '@clerk/react';
-import { Link, Navigate, NavLink, Outlet, Route, Routes } from 'react-router';
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useSearchParams } from 'react-router';
 import { hasRole, parseRole, type Role } from './auth/roles';
+import { useSignOutAfterWorkday } from './auth/useSignOutAfterWorkday';
 import { AdminErpAccountsPage } from './pages/AdminErpAccountsPage';
 import { AdminErpSyncPage } from './pages/AdminErpSyncPage';
 import { AdminUsersPage } from './pages/AdminUsersPage';
@@ -61,6 +62,7 @@ function RequireRole({ role }: { role: Role }) {
 
 function Layout() {
   const role = useRole();
+  useSignOutAfterWorkday();
   return (
     <>
       <header className="app-header">
@@ -96,8 +98,14 @@ function Layout() {
 }
 
 function SignInPage() {
+  const [params] = useSearchParams();
   return (
     <main className="page-center">
+      {params.get('expired') === '1' && (
+        <p className="card sign-in-expired" role="status">
+          Sesi berakhir: login berlaku sampai 8 jam atau sampai ganti hari. Silakan masuk lagi.
+        </p>
+      )}
       <SignIn routing="path" path="/sign-in" />
     </main>
   );
